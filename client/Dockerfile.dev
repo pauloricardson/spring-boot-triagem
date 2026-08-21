@@ -1,0 +1,6 @@
+# Imagem de DESENVOLVIMENTO do frontend: Node com o código montado via volume.
+# As dependências são instaladas na subida (rápido com o volume anônimo aquecido).
+FROM node:20-alpine
+WORKDIR /app
+EXPOSE 3000
+CMD ["sh", "-c", "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 3000"]

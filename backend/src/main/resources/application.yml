@@ -1,0 +1,38 @@
+server:
+  port: ${PORT:5000}
+
+spring:
+  application:
+    name: triagem-odonto
+  datasource:
+    url: jdbc:mariadb://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:triagem_odonto}?useUnicode=true&characterEncoding=utf8
+    username: ${DB_USER:triagem}
+    password: ${DB_PASSWORD:triagem}
+    driver-class-name: org.mariadb.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  jackson:
+    # Datas como ISO-8601 ("2026-08-21T14:30:00"), formato que o front espera
+    serialization:
+      write-dates-as-timestamps: false
+
+app:
+  jwt-secret: ${JWT_SECRET:troque-esta-chave-em-producao-pelo-amor-de-deus}
+  # Fora do Docker, guarda as imagens em ./uploads (ao lado da aplicação);
+  # em produção o Docker sobrepõe com o volume persistente /app/uploads.
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  # Chaves de criptografia em repouso (AES-256-GCM) e de busca (HMAC-SHA-256 do CPF).
+  # Devem vir de variáveis de ambiente / secret manager — nunca do código.
+  crypto-key: ${APP_CRYPTO_KEY:}
+  hmac-key: ${APP_HMAC_KEY:}
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000}

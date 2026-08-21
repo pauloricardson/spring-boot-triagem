@@ -1,0 +1,364 @@
+import { useEffect, useState } from 'react'
+import { api } from '../services/api'
+
+export default function HomePage() {
+  const [slides, setSlides] = useState([])
+  const [indice, setIndice] = useState(0)
+  const [resultadoAberto, setResultadoAberto] = useState(false)
+  const [slideAberto, setSlideAberto] = useState(null)
+
+  // Carrega os informativos publicados pelo gestor
+  useEffect(() => {
+    api('/slides')
+      .then((dados) => {
+        if (Array.isArray(dados)) {
+          setSlides(dados)
+          setIndice(0)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (slides.length < 2) return
+    const timer = setInterval(() => {
+      setIndice((atual) => (atual + 1) % slides.length)
+    }, 5500)
+    return () => clearInterval(timer)
+  }, [slides.length])
+
+  function trocarSlide(direcao) {
+    setIndice(
+      (atual) => (atual + direcao + slides.length) % slides.length
+    )
+  }
+
+  return (
+    <div className="container">
+      <div className={`main-top-grid${slides.length === 0 ? ' sem-mural' : ''}`}>
+        {slides.length > 0 && (
+        <div className="top-column">
+          <div className="section-header-title">
+            <i className="fa-solid fa-bullhorn"></i>
+            <h2>Informativos e Comunicação</h2>
+          </div>
+
+          <div className="carousel-card">
+            <div className="carousel-box">
+              {slides.map((slide, i) => (
+                <div
+                  key={slide.id || i}
+                  className={`slide ${i === indice ? 'active' : ''}`}
+                  style={{
+                    backgroundImage: `linear-gradient(rgba(0,0,0,0.15), rgba(0,0,0,0.55)), url('${slide.imagem}')`,
+                  }}
+                >
+                  {i === indice && (
+                    <div className="slide-content">
+                      {slide.tag && <span className="slide-tag">{slide.tag}</span>}
+                      <h3>{slide.titulo}</h3>
+                      {slide.descricao && <p>{slide.descricao}</p>}
+                      {slide.textoCompleto && (
+                        <button
+                          className="btn-veja-mais"
+                          onClick={() => setSlideAberto(slide)}
+                        >
+                          <span>Veja mais...</span>
+                          <i className="fa-solid fa-arrow-right"></i>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {slides.length > 1 && (
+                <>
+                  <button
+                    className="carousel-btn prev"
+                    onClick={() => trocarSlide(-1)}
+                    aria-label="Slide anterior"
+                  >
+                    <i className="fa-solid fa-chevron-left"></i>
+                  </button>
+                  <button
+                    className="carousel-btn next"
+                    onClick={() => trocarSlide(1)}
+                    aria-label="Próximo slide"
+                  >
+                    <i className="fa-solid fa-chevron-right"></i>
+                  </button>
+                  <div className="indicators">
+                    {slides.map((_, i) => (
+                      <button
+                        key={i}
+                        className={`dot ${i === indice ? 'active' : ''}`}
+                        onClick={() => setIndice(i)}
+                        aria-label={`Ir para o slide ${i + 1}`}
+                      ></button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        )}
+
+        <div className="top-column">
+          <div className="section-header-title">
+            <i className="fa-solid fa-magnifying-glass"></i>
+            <h2>Consulta do Paciente</h2>
+          </div>
+
+          <div className="card-consulta">
+            <div className="card-consulta-header">
+              <i
+                className="fa-solid fa-id-card"
+                style={{ fontSize: '22px' }}
+              ></i>
+              <div>
+                <h3>Situação do Encaminhamento</h3>
+                <p>Consulte a data e horário agendados pela regulação</p>
+              </div>
+            </div>
+
+            <div className="card-consulta-body">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setResultadoAberto(true)
+                }}
+              >
+                <div className="form-group">
+                  <label htmlFor="cpf">CPF do Paciente</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-user input-icon"></i>
+                    <input
+                      type="text"
+                      id="cpf"
+                      placeholder="000.000.000-00"
+                      maxLength={14}
+                      required
+                    />
+                  </div>
+                  <p className="form-hint">
+                    Informe os 11 dígitos do CPF do paciente.
+                  </p>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="nascimento">Data de Nascimento</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-calendar-days input-icon"></i>
+                    <input type="date" id="nascimento" required />
+                  </div>
+                </div>
+
+                <button type="submit" className="btn-consultar">
+                  <i className="fa-solid fa-magnifying-glass"></i>
+                  <span>Verificar Situação</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bottom-sections-grid">
+        <div className="workflow-card">
+          <div className="section-header-title">
+            <i className="fa-solid fa-diagram-project"></i>
+            <h3>Como funciona o fluxo de encaminhamento?</h3>
+          </div>
+
+          <div className="workflow-steps">
+            <div className="workflow-step">
+              <div className="step-num">1</div>
+              <div className="step-info">
+                <h4>Atendimento Inicial no PSF / UBS</h4>
+                <p>
+                  O paciente passa por consulta com o cirurgião-dentista no
+                  posto de saúde do seu bairro para avaliação da necessidade
+                  especializada.
+                </p>
+              </div>
+            </div>
+
+            <div className="workflow-step">
+              <div className="step-num">2</div>
+              <div className="step-info">
+                <h4>Emissão da Guia de Referência</h4>
+                <p>
+                  O profissional preenche a guia com os dados obrigatórios do
+                  paciente (Nome, Nascimento, CPF, ACS, Telefone e Endereço),
+                  dados do dentista (Nome, CRO/CE e PSF), classificação de
+                  risco e o motivo do encaminhamento.
+                </p>
+              </div>
+            </div>
+
+            <div className="workflow-step">
+              <div className="step-num">3</div>
+              <div className="step-info">
+                <h4>Regulação e Agendamento na Secretaria</h4>
+                <p>
+                  O gestor na Secretaria de Saúde analisa as referências no
+                  sistema, define a data e o horário do atendimento no CEO e
+                  disponibiliza a consulta para o cidadão.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="docs-card">
+          <div className="section-header-title">
+            <i className="fa-solid fa-clipboard-check"></i>
+            <h3>O que levar no dia da consulta?</h3>
+          </div>
+
+          <ul className="doc-list">
+            <li>
+              <i className="fa-solid fa-circle-check"></i>
+              <span>
+                <strong>Encaminhamento do Dentista:</strong> Guia de
+                referência preenchida na UBS.
+              </span>
+            </li>
+            <li>
+              <i className="fa-solid fa-circle-check"></i>
+              <span>
+                <strong>Comprovante de Agendamento:</strong> Emitido pela
+                Secretaria ou consultado no sistema.
+              </span>
+            </li>
+            <li>
+              <i className="fa-solid fa-circle-check"></i>
+              <span>
+                <strong>Documento Oficial com foto</strong> (RG ou CNH) e{' '}
+                <strong>CPF</strong>.
+              </span>
+            </li>
+            <li>
+              <i className="fa-solid fa-circle-check"></i>
+              <span>
+                <strong>Exames anteriores</strong> (radiografias/laudos), se
+                houver.
+              </span>
+            </li>
+          </ul>
+
+          <div className="alert-box">
+            <i className="fa-solid fa-clock"></i>
+            <span>
+              <strong>Importante:</strong> Compareça no local na{' '}
+              <strong>data e horário marcados</strong>.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Resultado da consulta do paciente em popup */}
+      <div
+        className={`modal-overlay ${resultadoAberto ? 'aberto' : ''}`}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).classList.contains('modal-overlay')) {
+            setResultadoAberto(false)
+          }
+        }}
+      >
+        <div className="modal-content">
+          <div className="modal-header">
+            <h3>
+              <i className="fa-solid fa-id-card"></i> Situação do
+              Encaminhamento
+            </h3>
+            <button
+              className="modal-close"
+              onClick={() => setResultadoAberto(false)}
+            >
+              &times;
+            </button>
+          </div>
+          <div className="modal-body">
+            <div className="resultado-box" style={{ boxShadow: 'none' }}>
+              <div className="resultado-header">
+                <h4>Protocolo: #IGT-2026-0000</h4>
+                <span className="badge-status">EM ANÁLISE</span>
+              </div>
+              <div className="resultado-item">
+                <strong>Situação:</strong>{' '}
+                <span>
+                  Encaminhamento recebido pela regulação municipal.
+                </span>
+              </div>
+              <div className="resultado-item">
+                <strong>Especialidade:</strong> A definir
+              </div>
+              <div
+                className="resultado-item"
+                style={{
+                  fontSize: '11.5px',
+                  color: '#64748b',
+                  marginTop: '4px',
+                }}
+              >
+                * A consulta de encaminhamentos estará disponível em breve.
+              </div>
+            </div>
+            <button
+              className="btn-login"
+              style={{ backgroundColor: 'var(--gov-blue-dark)', width: '100%' }}
+              onClick={() => setResultadoAberto(false)}
+            >
+              <i className="fa-solid fa-xmark"></i>
+              <span>Fechar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Texto completo do informativo (quando o gestor habilitou) */}
+      <div
+        className={`modal-overlay ${slideAberto ? 'aberto' : ''}`}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).classList.contains('modal-overlay')) {
+            setSlideAberto(null)
+          }
+        }}
+      >
+        {slideAberto && (
+          <div className="modal-content modal-informativo">
+            <div className="modal-header">
+              <h3>
+                <i className="fa-solid fa-bullhorn"></i>
+                <span>{slideAberto.titulo}</span>
+              </h3>
+              <button
+                className="modal-close"
+                onClick={() => setSlideAberto(null)}
+                aria-label="Fechar"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            <div className="modal-body">
+              {slideAberto.tag && (
+                <span className="slide-tag" style={{ marginBottom: 10 }}>
+                  {slideAberto.tag}
+                </span>
+              )}
+              {slideAberto.descricao && (
+                <p className="informativo-resumo">{slideAberto.descricao}</p>
+              )}
+              <div className="informativo-texto">
+                {slideAberto.textoCompleto}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

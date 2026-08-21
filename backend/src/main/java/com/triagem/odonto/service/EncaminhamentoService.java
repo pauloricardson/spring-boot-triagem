@@ -1,0 +1,263 @@
+package com.triagem.odonto.service;
+
+import com.triagem.odonto.common.RegraNegocioException;
+import com.triagem.odonto.entity.Encaminhamento;
+import com.triagem.odonto.entity.Especialidade;
+import com.triagem.odonto.entity.Paciente;
+import com.triagem.odonto.entity.Pergunta;
+import com.triagem.odonto.entity.RespostaTriagem;
+import com.triagem.odonto.entity.Unidade;
+import com.triagem.odonto.entity.Usuario;
+import com.triagem.odonto.repository.EncaminhamentoRepository;
+import com.triagem.odonto.repository.EspecialidadeRepository;
+import com.triagem.odonto.repository.PacienteRepository;
+import com.triagem.odonto.repository.PerguntaRepository;
+import com.triagem.odonto.repository.UnidadeRepository;
+import com.triagem.odonto.repository.UsuarioRepository;
+import com.triagem.odonto.security.CryptoService;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+
+/** Emissão, movimentação, reimpressão e validação pública das guias de encaminhamento. */
+@Service
+public class EncaminhamentoService {
+
+  private static final Map<String, List<String>> TRANSICOES = Map.of(
+      "agendado", List.of("pendente", "encaminhado"),
+      "cancelado", List.of("pendente", "encaminhado", "agendado"));
+
+  private final EncaminhamentoRepository encaminhamentos;
+  private final PacienteRepository pacientes;
+  private final EspecialidadeRepository especialidades;
+  private final PerguntaRepository perguntas;
+  private final UsuarioRepository usuarios;
+  private final UnidadeRepository unidades;
+  private final AuditService auditoria;
+  private final SecureRandom random = new SecureRandom();
+
+  public EncaminhamentoService(EncaminhamentoRepository encaminhamentos, PacienteRepository pacientes,
+      EspecialidadeRepository especialidades, PerguntaRepository perguntas, UsuarioRepository usuarios,
+      UnidadeRepository unidades, AuditService auditoria) {
+    this.encaminhamentos = encaminhamentos;
+    this.pacientes = pacientes;
+    this.especialidades = especialidades;
+    this.perguntas = perguntas;
+    this.usuarios = usuarios;
+    this.unidades = unidades;
+    this.auditoria = auditoria;
+  }
+
+  /** Dentista vê apenas as próprias guias; gestor/admin veem todas. */
+  public List<Encaminhamento> listar(Usuario usuario) {
+    return "dentista".equals(usuario.getRole())
+        ? encaminhamentos.findByDentistaIdOrderByCreatedAtDesc(usuario.getId())
+        : encaminhamentos.findAllByOrderByCreatedAtDesc();
+  }
+
+  public Encaminhamento obter(String id, Usuario usuario) {
+    Encaminhamento enc = encaminhamentos.findById(id)
+        .orElseThrow(() -> RegraNegocioException.naoEncontrado("Encaminhamento não encontrado."));
+    if ("dentista".equals(usuario.getRole()) && !usuario.getId().equals(enc.getDentistaId())) {
+      throw RegraNegocioException.proibido("Acesso negado.");
+    }
+    return garantirCodigoVerificador(enc);
+  }
+
+  /** Reimpressão: busca as guias do cidadão por CPF + data de nascimento. */
+  public List<Encaminhamento> buscarParaReimpressao(String cpf, String dataNascimento, Usuario usuario) {
+    String cpfDigitos = cpf == null ? "" : cpf.replaceAll("\\D", "");
+    if (cpfDigitos.length() != 11) {
+      throw RegraNegocioException.badRequest("CPF inválido.");
+    }
+    LocalDate nascimento;
+    try {
+      nascimento = LocalDate.parse(dataNascimento == null ? "" : dataNascimento);
+    } catch (DateTimeParseException e) {
+      throw RegraNegocioException.badRequest("Informe a data de nascimento.");
+    }
+
+    String cpfHmac = CryptoService.hmac(cpfDigitos);
+    List<Encaminhamento> lista = "dentista".equals(usuario.getRole())
+        ? encaminhamentos.findByCpfHmacAndDataNascimentoAndDentistaIdOrderByCreatedAtDesc(cpfHmac, nascimento, usuario.getId())
+        : encaminhamentos.findByCpfHmacAndDataNascimentoOrderByCreatedAtDesc(cpfHmac, nascimento);
+
+    if (lista.isEmpty()) {
+      throw RegraNegocioException.naoEncontrado(
+          "Nenhuma guia encontrada para o CPF e a data de nascimento informados.");
+    }
+
+    lista.forEach(this::garantirCodigoVerificador);
+    return lista;
+  }
+
+  public record RespostaTriagemDados(String perguntaId, String resposta) {}
+
+  public record CriarEncaminhamentoDados(
+      String pacienteId,
+      String especialidade,
+      String motivo,
+      String hipoteseDiagnostico,
+      String observacoes,
+      List<RespostaTriagemDados> triagem) {}
+
+  public Encaminhamento criar(CriarEncaminhamentoDados dados, Usuario dentista) {
+    if (dados.pacienteId() == null || dados.pacienteId().isBlank()) {
+      throw RegraNegocioException.badRequest("Identifique o paciente antes de emitir a guia.");
+    }
+    Paciente paciente = pacientes.findById(dados.pacienteId()).orElse(null);
+    if (paciente == null) {
+      throw RegraNegocioException.badRequest("Paciente não encontrado. Refaça a identificação.");
+    }
+    if (dados.motivo() == null || dados.motivo().isBlank()) {
+      throw RegraNegocioException.badRequest("Informe o motivo do encaminhamento.");
+    }
+    Especialidade esp = dados.especialidade() == null ? null : especialidades.findById(dados.especialidade()).orElse(null);
+    if (esp == null) {
+      throw RegraNegocioException.badRequest("Especialidade não encontrada. Selecione uma da lista.");
+    }
+
+    // Respostas da triagem: só as respostas "sim" pontuam
+    List<RespostaTriagem> respostas = new ArrayList<>();
+    int pontuacao = 0;
+    if (dados.triagem() != null && !dados.triagem().isEmpty()) {
+      Map<String, Pergunta> mapa = new HashMap<>();
+      perguntas.findAllById(dados.triagem().stream().map(RespostaTriagemDados::perguntaId).toList())
+          .forEach(p -> mapa.put(p.getId(), p));
+      for (RespostaTriagemDados t : dados.triagem()) {
+        Pergunta pergunta = mapa.get(t.perguntaId());
+        if (pergunta == null) continue;
+        String resposta = "sim".equals(t.resposta()) ? "sim" : "nao";
+        if ("sim".equals(resposta)) pontuacao += pergunta.getPontos();
+        RespostaTriagem r = new RespostaTriagem();
+        r.setPerguntaId(pergunta.getId());
+        r.setTexto(pergunta.getTexto());
+        r.setPontos(pergunta.getPontos());
+        r.setResposta(resposta);
+        respostas.add(r);
+      }
+    }
+
+    Encaminhamento enc = new Encaminhamento();
+    // Cópia dos dados do paciente no momento da emissão da guia
+    enc.setPaciente(paciente.getNome());
+    enc.setCpf(paciente.getCpf());
+    enc.setCpfHmac(CryptoService.hmac(paciente.getCpf()));
+    enc.setSexo(paciente.getSexo());
+    enc.setDataNascimento(paciente.getDataNascimento());
+    enc.setTelefone(paciente.getTelefone());
+    enc.setNomeMae(paciente.getNomeMae());
+    enc.setMunicipioNascimento(paciente.getMunicipioNascimento());
+    enc.setPacienteId(paciente.getId());
+    enc.setEspecialidadeId(esp.getId());
+    enc.setEspecialidadeNome(esp.getNome());
+    enc.setMotivo(dados.motivo().trim());
+    enc.setHipoteseDiagnostico(trimOuNulo(dados.hipoteseDiagnostico()));
+    enc.setObservacoes(trimOuNulo(dados.observacoes()));
+    enc.setTriagem(respostas);
+    enc.setPontuacaoTriagem(pontuacao);
+    enc.setDentista(dentista.getNome());
+    enc.setDentistaId(dentista.getId());
+    enc.setCodigoVerificador(gerarCodigoVerificador());
+    Encaminhamento salvo = encaminhamentos.save(enc);
+    auditoria.sucesso(dentista, "CRIOU_ENCAMINHAMENTO", "ENCAMINHAMENTO", salvo.getId());
+    return salvo;
+  }
+
+  /** Movimentação pela regulação: agendar (com data/hora) ou cancelar. */
+  public Encaminhamento atualizarStatus(String id, String status, String dataAgendamento, Usuario gestor) {
+    if (status == null || !TRANSICOES.containsKey(status)) {
+      throw RegraNegocioException.badRequest("Status inválido.");
+    }
+
+    Encaminhamento enc = encaminhamentos.findById(id)
+        .orElseThrow(() -> RegraNegocioException.naoEncontrado("Encaminhamento não encontrado."));
+    if (!TRANSICOES.get(status).contains(enc.getStatus())) {
+      String acao = "agendado".equals(status) ? "agendar" : "cancelar";
+      throw RegraNegocioException.badRequest(
+          "Não é possível " + acao + " uma guia com status \"" + enc.getStatus() + "\".");
+    }
+
+    if ("agendado".equals(status)) {
+      if (dataAgendamento == null || dataAgendamento.isBlank()) {
+        throw RegraNegocioException.badRequest("Informe a data e a hora do agendamento.");
+      }
+      try {
+        enc.setDataAgendamento(LocalDateTime.parse(dataAgendamento));
+      } catch (DateTimeParseException e) {
+        throw RegraNegocioException.badRequest("Data e hora do agendamento inválidas.");
+      }
+    }
+
+    enc.setStatus(status);
+    Encaminhamento salvo = encaminhamentos.save(enc);
+    auditoria.sucesso(gestor, "ALTEROU_STATUS_ENCAMINHAMENTO", "ENCAMINHAMENTO", id);
+    return salvo;
+  }
+
+  /**
+   * Validação pública (sem autenticação) da autenticidade da guia pela chave
+   * impressa na lateral do documento. Devolve apenas dados de conferência.
+   */
+  public Map<String, Object> validarCodigo(String codigo) {
+    String limpo = codigo == null ? "" : codigo.trim().toUpperCase().replaceAll("[\\s-]", "");
+    if (!limpo.matches("[0-9A-F]{16}")) {
+      throw RegraNegocioException.badRequest("Código verificador inválido.");
+    }
+    String canonico = limpo.replaceAll("(.{4})(?=.)", "$1-");
+
+    Encaminhamento enc = encaminhamentos.findByCodigoVerificador(canonico).orElse(null);
+    if (enc == null) {
+      throw RegraNegocioException.naoEncontrado("Guia não encontrada. Verifique o código digitado.");
+    }
+
+    // Local de emissão: unidade de saúde vinculada ao profissional solicitante
+    String local = "";
+    if (enc.getDentistaId() != null) {
+      Usuario dentista = usuarios.findById(enc.getDentistaId()).orElse(null);
+      if (dentista != null && dentista.getUnidadeSaude() != null) {
+        Unidade unidade = unidades.findByApelido(dentista.getUnidadeSaude().trim()).orElse(null);
+        local = unidade != null ? unidade.getNome() : dentista.getUnidadeSaude();
+      }
+    }
+
+    auditoria.sucesso(null, "VALIDOU_GUIA", "ENCAMINHAMENTO", canonico);
+    Map<String, Object> guia = new HashMap<>();
+    guia.put("paciente", enc.getPaciente());
+    // CPF parcialmente mascarado: suficiente para conferência do documento
+    guia.put("cpf", enc.getCpf() != null ? enc.getCpf().replaceFirst("^(\\d{2})\\d{7}(\\d{2})$", "$1*.***.***-$2") : "");
+    guia.put("dataEmissao", enc.getCreatedAt());
+    guia.put("local", local);
+    guia.put("status", enc.getStatus());
+
+    return Map.of("valido", true, "guia", guia);
+  }
+
+  /** Guias antigas sem chave recebem uma na primeira consulta e a persistem. */
+  private Encaminhamento garantirCodigoVerificador(Encaminhamento enc) {
+    if (enc.getCodigoVerificador() == null || enc.getCodigoVerificador().isBlank()) {
+      enc.setCodigoVerificador(gerarCodigoVerificador());
+      return encaminhamentos.save(enc);
+    }
+    return enc;
+  }
+
+  /** Chave pública da guia: 16 caracteres hex (80 bits) como XXXX-XXXX-XXXX-XXXX. */
+  private String gerarCodigoVerificador() {
+    byte[] bytes = new byte[8];
+    random.nextBytes(bytes);
+    StringBuilder hex = new StringBuilder();
+    for (byte b : bytes) hex.append(String.format("%02X", b));
+    return hex.toString().replaceAll("(.{4})(?=.)", "$1-");
+  }
+
+  private static String trimOuNulo(String valor) {
+    return valor == null || valor.isBlank() ? null : valor.trim();
+  }
+}

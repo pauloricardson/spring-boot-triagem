@@ -1,0 +1,546 @@
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { Painel } from '../../components/Layout'
+import { api } from '../../services/api'
+import GuiaEncaminhamento from '../../components/GuiaEncaminhamento'
+import { navEncaminhamentos } from './nav'
+
+// Regras padrão de classificação de risco (mesmas do servidor), usadas
+// como fallback caso a metodologia configurada não esteja disponível
+const regrasPadrao = [
+  { minimo: 64, titulo: 'EMERGÊNCIA', nivel: 'Risco Altíssimo' },
+  { minimo: 32, titulo: 'MUITO URGENTE', nivel: 'Risco Alto' },
+  { minimo: 16, titulo: 'URGENTE', nivel: 'Risco Médio' },
+  { minimo: 4, titulo: 'POUCO URGENTE', nivel: 'Risco Baixo' },
+  { minimo: 0, titulo: 'NÃO URGENTE', nivel: 'Sem risco' },
+]
+
+function classificarRisco(pontuacao, regras) {
+  const ordenadas = [...(regras?.length ? regras : regrasPadrao)].sort(
+    (a, b) => b.minimo - a.minimo
+  )
+  for (const regra of ordenadas) {
+    if (pontuacao >= regra.minimo) return regra
+  }
+  return ordenadas[ordenadas.length - 1]
+}
+
+function classeRisco(nivel) {
+  if (!nivel) return 'arquivado'
+  if (nivel.includes('Altíssimo')) return 'pendente'
+  if (nivel.includes('Alto')) return 'risco-alto'
+  if (nivel.includes('Médio')) return 'risco-medio'
+  if (nivel.includes('Baixo')) return 'ok'
+  return 'arquivado'
+}
+
+// Cada aba lateral corresponde a um filtro de status.
+// "encaminhados" recebe todos os encaminhamentos enviados pelos dentistas.
+const abas = {
+  '/gestor/encaminhamentos': {
+    titulo: 'Encaminhados',
+    subtitulo: 'Encaminhamentos enviados pelos dentistas',
+    filtro: (e) => e.status === 'encaminhado' || e.status === 'pendente',
+  },
+  '/gestor/encaminhamentos/agendados': {
+    titulo: 'Agendados',
+    subtitulo: 'Encaminhamentos com consulta agendada',
+    filtro: (e) => e.status === 'agendado',
+  },
+  '/gestor/encaminhamentos/concluidos': {
+    titulo: 'Concluídos',
+    subtitulo: 'Encaminhamentos concluídos',
+    filtro: (e) => e.status === 'concluido',
+  },
+  '/gestor/encaminhamentos/cancelados': {
+    titulo: 'Cancelados',
+    subtitulo: 'Encaminhamentos cancelados',
+    filtro: (e) => e.status === 'cancelado',
+  },
+}
+
+// Opções de ordenação da lista. A ordenação por risco usa a pontuação da
+// triagem; empates desempatam pela data (mais recentes primeiro).
+const opcoesOrdenacao = {
+  recentes: {
+    label: 'Mais recentes primeiro',
+    comparar: (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  },
+  antigos: {
+    label: 'Mais antigos primeiro',
+    comparar: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  },
+  graves: {
+    label: 'Risco: mais graves primeiro',
+    comparar: (a, b) =>
+      (b.pontuacaoTriagem || 0) - (a.pontuacaoTriagem || 0) ||
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  },
+  leves: {
+    label: 'Risco: menos graves primeiro',
+    comparar: (a, b) =>
+      (a.pontuacaoTriagem || 0) - (b.pontuacaoTriagem || 0) ||
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  },
+}
+
+function formatarData(valor) {
+  if (!valor) return '—'
+  return new Date(valor).toLocaleDateString('pt-BR')
+}
+
+export default function EncaminhamentosPage() {
+  const [encaminhamentos, setEncaminhamentos] = useState([])
+  const [regrasClassificacao, setRegrasClassificacao] = useState([])
+  const [erro, setErro] = useState('')
+  const [guia, setGuia] = useState(null)
+  const [ordenacao, setOrdenacao] = useState('recentes')
+  const [mostrarFiltros, setMostrarFiltros] = useState(false)
+  const [especialidades, setEspecialidades] = useState([])
+  // Movimentação de guias: modal aberto com a guia selecionada, etapa atual
+  // (menu, agendamento ou cancelamento) e data/hora digitada pelo gestor
+  const [movimentando, setMovimentando] = useState(null)
+  const [modoMovimento, setModoMovimento] = useState('menu')
+  const [dataAgenda, setDataAgenda] = useState('')
+  const [erroAcao, setErroAcao] = useState('')
+  const [filtros, setFiltros] = useState({
+    especialidade: '',
+    risco: '',
+    inicio: '',
+    fim: '',
+  })
+  const location = useLocation()
+
+  const aba = abas[location.pathname] || abas['/gestor/encaminhamentos']
+
+  useEffect(() => {
+    api('/encaminhamentos')
+      .then(setEncaminhamentos)
+      .catch(() => setErro('Não foi possível carregar os encaminhamentos.'))
+    api('/classificacao-risco')
+      .then((c) => setRegrasClassificacao(c?.regras || []))
+      .catch(() => {})
+    api('/especialidades')
+      .then(setEspecialidades)
+      .catch(() => {})
+  }, [])
+
+  const regrasAtivas = regrasClassificacao.length ? regrasClassificacao : regrasPadrao
+  // Níveis de risco distintos oferecidos no filtro, na ordem definida na
+  // metodologia (do mais grave para o menos grave)
+  const niveisRisco = [...new Set(regrasAtivas.map((r) => r.nivel))].filter(
+    Boolean
+  )
+
+  const filtrosAtivos = Object.values(filtros).filter(Boolean).length
+
+  function passarFiltros(e) {
+    if (filtros.especialidade) {
+      const espId = String(e.especialidade?._id || e.especialidade || '')
+      if (espId !== filtros.especialidade) return false
+    }
+    if (filtros.risco) {
+      const risco = classificarRisco(e.pontuacaoTriagem || 0, regrasAtivas)
+      if (risco.nivel !== filtros.risco) return false
+    }
+    if (filtros.inicio || filtros.fim) {
+      const data = new Date(e.createdAt)
+      if (filtros.inicio && data < new Date(`${filtros.inicio}T00:00:00`)) {
+        return false
+      }
+      if (filtros.fim && data > new Date(`${filtros.fim}T23:59:59`)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  const lista = [...encaminhamentos.filter((e) => aba.filtro(e) && passarFiltros(e))].sort(
+    opcoesOrdenacao[ordenacao].comparar
+  )
+  const totalEncaminhados = encaminhamentos.filter(
+    abas['/gestor/encaminhamentos'].filtro
+  ).length
+
+  function fecharAcoes() {
+    setMovimentando(null)
+    setModoMovimento('menu')
+    setDataAgenda('')
+    setErroAcao('')
+  }
+
+  // Move a guia para "agendado" (com data e hora) ou "cancelado"; a lista
+  // local é atualizada para que ela suma da aba atual e apareça na de destino
+  async function moverGuia(id, corpo) {
+    try {
+      const atualizada = await api(`/encaminhamentos/${id}/status`, {
+        method: 'PATCH',
+        body: corpo,
+      })
+      setEncaminhamentos((listaAtual) =>
+        listaAtual.map((e) =>
+          e._id === id
+            ? {
+                ...e,
+                status: atualizada.status,
+                dataAgendamento: atualizada.dataAgendamento,
+              }
+            : e
+        )
+      )
+      fecharAcoes()
+    } catch (err) {
+      setErroAcao(err.message)
+    }
+  }
+
+  function confirmarAgendamento(id) {
+    if (!dataAgenda) {
+      setErroAcao('Informe a data e a hora da consulta.')
+      return
+    }
+    moverGuia(id, { status: 'agendado', dataAgendamento: dataAgenda })
+  }
+
+  // Pré-visualização da guia selecionada pela ação "Visualizar"
+  if (guia) {
+    return (
+      <Painel
+        titulo="Encaminhamentos"
+        subtitulo="Pré-visualização da guia de encaminhamento"
+        nav={navEncaminhamentos}
+      >
+        <GuiaEncaminhamento
+          encaminhamento={guia}
+          regrasClassificacao={regrasClassificacao}
+          usuario={null}
+          mensagemSucesso="Guia localizada com sucesso! Confira os dados e imprima."
+          textoVoltar="Voltar para a lista"
+          onClose={() => setGuia(null)}
+        />
+      </Painel>
+    )
+  }
+
+  return (
+    <Painel
+      titulo="Encaminhamentos"
+      subtitulo="Acompanhe os encaminhamentos da regulação odontológica"
+      nav={navEncaminhamentos}
+      contadores={{
+        '/gestor/encaminhamentos': totalEncaminhados,
+      }}
+    >
+      {erro && (
+        <div className="msg-erro">
+          <i className="fa-solid fa-circle-exclamation"></i>
+          <span>{erro}</span>
+        </div>
+      )}
+
+      <div className="card">
+        <h3>
+          <i className="fa-solid fa-file-medical"></i> {aba.titulo}
+        </h3>
+        <p className="card-sub">{aba.subtitulo}</p>
+
+        <div className="listagem-ferramentas">
+          <div className="ordenacao-linha">
+            <i
+              className="fa-solid fa-arrow-down-wide-short"
+              aria-hidden="true"
+            ></i>
+            <label htmlFor="ordenacao-lista">Ordenar por</label>
+            <select
+              id="ordenacao-lista"
+              value={ordenacao}
+              onChange={(e) => setOrdenacao(e.target.value)}
+            >
+              {Object.entries(opcoesOrdenacao).map(([valor, opcao]) => (
+                <option key={valor} value={valor}>
+                  {opcao.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className={`btn-filtros${filtrosAtivos > 0 ? ' ativo' : ''}`}
+            onClick={() => setMostrarFiltros((m) => !m)}
+            aria-expanded={mostrarFiltros}
+          >
+            <i className="fa-solid fa-filter" aria-hidden="true"></i>
+            <span>Filtros</span>
+            {filtrosAtivos > 0 && (
+              <span className="filtros-contador">{filtrosAtivos}</span>
+            )}
+          </button>
+        </div>
+
+        {mostrarFiltros && (
+          <div className="filtros-painel">
+            <div className="filtro-campo">
+              <label htmlFor="filtro-especialidade">Especialidade</label>
+              <select
+                id="filtro-especialidade"
+                value={filtros.especialidade}
+                onChange={(e) =>
+                  setFiltros((f) => ({ ...f, especialidade: e.target.value }))
+                }
+              >
+                <option value="">Todas as especialidades</option>
+                {especialidades.map((esp) => (
+                  <option key={esp._id} value={esp._id}>
+                    {esp.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-risco">Classificação de risco</label>
+              <select
+                id="filtro-risco"
+                value={filtros.risco}
+                onChange={(e) =>
+                  setFiltros((f) => ({ ...f, risco: e.target.value }))
+                }
+              >
+                <option value="">Todos os riscos</option>
+                {niveisRisco.map((nivel) => (
+                  <option key={nivel} value={nivel}>
+                    {nivel}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-inicio">Período — de</label>
+              <input
+                id="filtro-inicio"
+                type="date"
+                value={filtros.inicio}
+                max={filtros.fim || undefined}
+                onChange={(e) =>
+                  setFiltros((f) => ({ ...f, inicio: e.target.value }))
+                }
+              />
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-fim">Até</label>
+              <input
+                id="filtro-fim"
+                type="date"
+                value={filtros.fim}
+                min={filtros.inicio || undefined}
+                onChange={(e) =>
+                  setFiltros((f) => ({ ...f, fim: e.target.value }))
+                }
+              />
+            </div>
+
+            {filtrosAtivos > 0 && (
+              <button
+                type="button"
+                className="btn-limpar-filtros"
+                onClick={() =>
+                  setFiltros({ especialidade: '', risco: '', inicio: '', fim: '' })
+                }
+              >
+                <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="tabela-wrap">
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Paciente</th>
+                <th>Dentista/Profissional</th>
+                <th>Especialidade</th>
+                <th>Risco</th>
+                <th>Data</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista.map((e) => {
+                const risco = classificarRisco(e.pontuacaoTriagem || 0, regrasClassificacao)
+                return (
+                  <tr key={e._id}>
+                    <td>{e.paciente}</td>
+                    <td>{e.dentista}</td>
+                    <td>{e.especialidadeNome || e.especialidade?.nome || '—'}</td>
+                    <td>
+                      <span className={`badge-papel ${classeRisco(risco.nivel)}`}>
+                        {risco.nivel || risco.titulo}
+                      </span>
+                    </td>
+                    <td>{formatarData(e.createdAt)}</td>
+                    <td className="celula-acoes">
+                      <button
+                        type="button"
+                        className="botao-acao"
+                        title="Movimentar guia (agendar/cancelar)"
+                        onClick={() => {
+                          setMovimentando(e)
+                          setModoMovimento('menu')
+                          setErroAcao('')
+                        }}
+                      >
+                        <i className="fa-solid fa-right-left"></i>{' '}
+                        Movimentação
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="botao-acao"
+                        title="Visualizar guia"
+                        onClick={() => setGuia(e)}
+                      >
+                        <i className="fa-solid fa-eye"></i>
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+              {lista.length === 0 && (
+                <tr>
+                      <td colSpan={6}>
+                    Nenhum encaminhamento {aba.titulo.toLowerCase()} até o
+                    momento.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div
+        className={`modal-overlay ${movimentando ? 'aberto' : ''}`}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).classList.contains('modal-overlay')) fecharAcoes()
+        }}
+      >
+        {movimentando && (
+          <div className="modal-content modal-movimentacao">
+            <div className="modal-header">
+              <h3>
+                <i className="fa-solid fa-right-left"></i> Movimentação da guia
+              </h3>
+              <button className="modal-close" onClick={fecharAcoes}>
+                &times;
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="modal-texto-confirmacao">
+                Paciente <strong>{movimentando.paciente}</strong> —{' '}
+                {movimentando.especialidadeNome ||
+                  movimentando.especialidade?.nome ||
+                  'especialidade não informada'}
+              </p>
+
+              {erroAcao && <span className="menu-acoes-erro">{erroAcao}</span>}
+
+              {modoMovimento === 'menu' && (
+                <div className="modal-botoes-confirmacao">
+                  {['pendente', 'encaminhado'].includes(
+                    movimentando.status
+                  ) && (
+                    <button
+                      type="button"
+                      className="btn-menu-acao"
+                      onClick={() => {
+                        setModoMovimento('agendar')
+                        setDataAgenda('')
+                        setErroAcao('')
+                      }}
+                    >
+                      <i className="fa-solid fa-calendar-plus"></i> Agendar
+                    </button>
+                  )}
+                  {['pendente', 'encaminhado', 'agendado'].includes(
+                    movimentando.status
+                  ) && (
+                    <button
+                      type="button"
+                      className="btn-menu-acao cancelar"
+                      onClick={() => setModoMovimento('cancelar')}
+                    >
+                      <i className="fa-solid fa-ban"></i> Cancelar
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {modoMovimento === 'agendar' && (
+                <div className="form-agendar">
+                  <label htmlFor="agenda-modal">Data e hora da consulta</label>
+                  <input
+                    id="agenda-modal"
+                    type="datetime-local"
+                    value={dataAgenda}
+                    onChange={(ev) => setDataAgenda(ev.target.value)}
+                  />
+                  <div className="form-agendar-botoes">
+                    <button
+                      type="button"
+                      className="btn-confirmar-agendar"
+                      onClick={() => confirmarAgendamento(movimentando._id)}
+                    >
+                      <i className="fa-solid fa-check"></i> Confirmar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-voltar-agendar"
+                      onClick={() => {
+                        setModoMovimento('menu')
+                        setErroAcao('')
+                      }}
+                    >
+                      Voltar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {modoMovimento === 'cancelar' && (
+                <>
+                  <p className="modal-texto-confirmacao">
+                    Deseja realmente cancelar esta guia? O encaminhamento será
+                    movido para a aba <strong>Cancelados</strong> e não poderá
+                    ser agendado depois.
+                  </p>
+                  <div className="modal-botoes-confirmacao">
+                    <button
+                      type="button"
+                      className="btn-voltar-modal"
+                      onClick={() => setModoMovimento('menu')}
+                    >
+                      Não, voltar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-confirmar-cancelamento"
+                      onClick={() =>
+                        moverGuia(movimentando._id, { status: 'cancelado' })
+                      }
+                    >
+                      <i className="fa-solid fa-ban"></i> Sim, cancelar guia
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </Painel>
+  )
+}

@@ -1,0 +1,70 @@
+services:
+  # Único ponto exposto à Internet: terminação TLS e roteamento interno
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx_tls
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      # Webroot do desafio ACME do Let's Encrypt (compartilhado com o certbot do host)
+      - ./acme-webroot:/var/www/certbot
+    depends_on:
+      - backend
+      - client
+
+  # Frontend React/TypeScript compilado (Nginx interno): SEM porta publicada
+  client:
+    build: ./client
+    container_name: client_react
+    restart: always
+    depends_on:
+      - backend
+
+  # Backend Spring Boot: SEM porta publicada — acessível apenas pelo Nginx na rede interna
+  backend:
+    build: ./backend
+    container_name: backend_spring
+    restart: always
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_NAME: triagem_odonto
+      DB_USER: ${DB_USER:-triagem}
+      DB_PASSWORD: ${DB_PASSWORD:?defina-em-.env}
+      JWT_SECRET: ${JWT_SECRET:?defina-em-.env}
+      APP_CRYPTO_KEY: ${APP_CRYPTO_KEY:?defina-em-.env}
+      APP_HMAC_KEY: ${APP_HMAC_KEY:?defina-em-.env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+  # MariaDB: SEM porta publicada — acessível apenas pelo backend na rede interna
+  mariadb:
+    image: mariadb:11
+    container_name: mariadb_db
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?defina-em-.env}
+      MARIADB_DATABASE: triagem_odonto
+      MARIADB_USER: ${DB_USER:-triagem}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?defina-em-.env}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  mariadb_data:
+  uploads_data:

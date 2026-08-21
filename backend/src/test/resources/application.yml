@@ -1,0 +1,24 @@
+# Configuração exclusiva dos testes automatizados: banco H2 em memória
+# no modo de compatibilidade MariaDB, chaves fixas de teste e diretório de
+# uploads temporário.
+spring:
+  datasource:
+    url: jdbc:h2:mem:triagem_teste;MODE=MariaDB;DATABASE_TO_LOWER=FALSE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+
+app:
+  jwt-secret: chave-jwt-de-teste
+  crypto-key: chave-aes-de-teste
+  hmac-key: chave-hmac-de-teste
+  upload-dir: ${java.io.tmpdir}/triagem-uploads-teste
+  cors:
+    allowed-origins: http://localhost:3000

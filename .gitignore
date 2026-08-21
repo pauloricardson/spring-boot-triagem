@@ -1,0 +1,14 @@
+# Segredos e credenciais — nunca versionar
+.env
+nginx/certs/
+
+# Builds e dependências
+backend/target/
+node_modules/
+dist/
+
+# Imagens enviadas (logo e slides do mural) salvas fora do Docker
+uploads/
+
+# Webroot do desafio ACME (Let's Encrypt)
+acme-webroot/

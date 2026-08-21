@@ -1,0 +1,30 @@
+# Perfil de DESENVOLVIMENTO — use por cima do compose base:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# Frontend roda com Vite (hot reload) na porta 3000 e o backend fica exposto
+# na 5000. Não use em produção: lá apenas o Nginx (80/443) é exposto.
+
+services:
+  client:
+    # Imagem de dev dedicada (Node), separada da imagem de produção (Nginx)
+    build:
+      context: ./client
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    environment:
+      # Dentro do Docker o backend é reached pelo nome do serviço na rede interna
+      VITE_PROXY_TARGET: http://backend:5000
+    ports:
+      - "3000:3000"
+
+  backend:
+    ports:
+      - "5000:5000"
+    environment:
+      ALLOWED_ORIGINS: http://localhost:3000
+
+  mariadb:
+    ports:
+      - "127.0.0.1:3306:3306"
