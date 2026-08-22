@@ -90,7 +90,7 @@ export default function GestoresPage() {
     )
     if (!ok) return
     try {
-      const data = await api(`/usuarios/${u.id}/redefinir-senha`, {
+      const data = await api(`/usuarios/${u._id}/redefinir-senha`, {
         method: 'PATCH',
       })
       setSucesso(data.mensagem)
@@ -111,7 +111,7 @@ export default function GestoresPage() {
     )
     if (!ok) return
     try {
-      const data = await api(`/usuarios/${u.id}/ativo`, { method: 'PATCH' })
+      const data = await api(`/usuarios/${u._id}/ativo`, { method: 'PATCH' })
       setSucesso(
         data.ativo
           ? `${data.nome} foi ativado e já pode entrar no sistema.`
@@ -129,7 +129,7 @@ export default function GestoresPage() {
     )
     if (!ok) return
     try {
-      const data = await api(`/usuarios/${u.id}`, { method: 'DELETE' })
+      const data = await api(`/usuarios/${u._id}`, { method: 'DELETE' })
       setSucesso(data.mensagem)
       carregarGestores()
     } catch (err) {
@@ -350,7 +350,7 @@ export default function GestoresPage() {
             </thead>
             <tbody>
               {gestores.map((u) => (
-                <tr key={u.id} className={u.ativo ? undefined : 'linha-inativa'}>
+                <tr key={u._id} className={u.ativo ? undefined : 'linha-inativa'}>
                   <td>{u.nome}</td>
                   <td>{cpfFormatado(u.cpf)}</td>
                   <td>{u.funcao || '—'}</td>

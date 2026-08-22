@@ -195,7 +195,117 @@ ls -la .env
 
 ---
 
-# 8. Confirmar Docker
+# 8. Instalar e Confirmar Docker
+
+## 8.1 Remover versões antigas
+
+Antes de instalar o Docker, remova pacotes antigos ou conflitantes, caso existam:
+
+```bash
+sudo apt remove -y docker.io docker-doc docker-compose podman-docker containerd runc
+```
+
+## 8.2 Atualizar o sistema e instalar pré-requisitos
+
+Atualize os índices de pacotes:
+
+```bash
+sudo apt update
+```
+
+Instale os pacotes necessários para adicionar o repositório oficial do Docker:
+
+```bash
+sudo apt install -y ca-certificates curl
+```
+
+## 8.3 Adicionar a chave oficial do Docker
+
+Crie o diretório para as chaves de repositórios:
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+```
+
+Baixe a chave oficial:
+
+```bash
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg   -o /etc/apt/keyrings/docker.asc
+```
+
+Ajuste a permissão da chave:
+
+```bash
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+```
+
+## 8.4 Adicionar o repositório oficial do Docker
+
+Execute:
+
+```bash
+echo   "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu   $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" |   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+```
+
+Atualize novamente os índices de pacotes:
+
+```bash
+sudo apt update
+```
+
+## 8.5 Instalar Docker Engine e Docker Compose
+
+Instale o Docker Engine, CLI, containerd, Buildx e o plugin do Docker Compose:
+
+```bash
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+## 8.6 Iniciar o serviço Docker
+
+Configure o Docker para iniciar automaticamente com o sistema:
+
+```bash
+sudo systemctl enable docker
+```
+
+Inicie o serviço:
+
+```bash
+sudo systemctl start docker
+```
+
+Ou, de forma equivalente, habilite e inicie em um único comando:
+
+```bash
+sudo systemctl enable --now docker
+```
+
+## 8.7 Permitir executar Docker sem `sudo`
+
+Para permitir que o usuário `ubuntu` execute comandos Docker sem precisar utilizar `sudo`, adicione-o ao grupo `docker`:
+
+```bash
+sudo usermod -aG docker ubuntu
+```
+
+**Importante:** a alteração do grupo só será aplicada a uma nova sessão. Saia da sessão SSH e conecte-se novamente:
+
+```bash
+exit
+```
+
+Depois faça o login novamente no servidor.
+
+Confira os grupos do usuário:
+
+```bash
+groups
+```
+
+O grupo `docker` deverá aparecer na lista.
+
+## 8.8 Confirmar Docker
 
 Verifique se o Docker está instalado:
 
@@ -209,20 +319,68 @@ Verifique o Docker Compose:
 docker compose version
 ```
 
-Se o Docker estiver instalado, garanta que o serviço esteja ativo:
+Teste o acesso ao Docker sem `sudo`:
 
 ```bash
-sudo systemctl enable docker
-sudo systemctl start docker
+docker ps
 ```
 
-Confira:
+Se o comando funcionar, a configuração do grupo `docker` está correta.
+
+## 8.9 Testar a instalação
+
+Execute o container oficial de teste:
+
+```bash
+docker run hello-world
+```
+
+Se a instalação estiver correta, será exibida a mensagem:
+
+```text
+Hello from Docker!
+```
+
+## 8.10 Confirmar o serviço Docker
+
+Verifique o estado do serviço:
 
 ```bash
 sudo systemctl status docker
 ```
 
-O serviço deve estar `active (running)`.
+O serviço deve estar:
+
+```text
+active (running)
+```
+
+Também é possível verificar de forma objetiva:
+
+```bash
+systemctl is-active docker
+```
+
+O resultado esperado é:
+
+```text
+active
+```
+
+## 8.11 Comandos de verificação resumidos
+
+Após a instalação, os principais comandos para confirmar o ambiente são:
+
+```bash
+docker --version
+docker compose version
+docker ps
+systemctl is-active docker
+```
+
+Se todos funcionarem corretamente, o Docker e o Docker Compose estão prontos para executar a aplicação.
+
+> **Observação de segurança:** adicionar o usuário ao grupo `docker` permite executar comandos com privilégios equivalentes aos do sistema Docker. Portanto, esse acesso deve ser concedido somente a usuários confiáveis.
 
 ---
 
@@ -623,8 +781,53 @@ Adicione:
 Isso verifica a renovação diariamente às 03:00.
 
 ---
+# 23. Atualizar o Sistema em Produção
 
-# 23. Checklist final
+Após realizar alterações no repositório e executar `git push`, atualize manualmente a aplicação no Ubuntu Server.
+
+## 23.1 Acessar o projeto
+
+```bash
+cd ~/spring-boot-triagem
+```
+
+## 23.2 Atualizar o código
+
+```bash
+git pull origin main
+```
+
+## 23.3 Recriar a aplicação
+
+```bash
+docker compose up -d --build
+```
+
+O `--build` garante que a imagem do Spring Boot seja reconstruída com o código atualizado.
+
+## 23.4 Verificar os containers
+
+```bash
+docker compose ps
+```
+
+## 23.5 Verificar o backend
+
+```bash
+docker logs backend_spring --tail 100
+```
+
+Procure por:
+
+```text
+Started TriagemOdontoApplication
+```
+
+> **Importante:** não execute `docker compose down -v` durante uma atualização, pois isso pode remover os volumes utilizados pelo MariaDB e causar perda de dados.
+
+---
+
+# 24. Checklist final
 
 O servidor só deve ser considerado pronto quando todos os itens abaixo estiverem OK:
 
