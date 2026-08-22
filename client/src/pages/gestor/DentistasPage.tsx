@@ -251,13 +251,13 @@ export default function DentistasPage() {
     }
     try {
       setSalvandoModal(true)
-      const atualizado = await api(`/dentistas/${dentistaAberto.id}`, {
+      const atualizado = await api(`/dentistas/${dentistaAberto._id}`, {
         method: 'PATCH',
         body: { ...formEdicao, cro: formEdicao.cro ? `${formEdicao.cro}-${formEdicao.croUf || ''}` : formEdicao.cro },
       })
       setDentistaAberto(atualizado)
       setDentistas((lista) =>
-        lista.map((d) => (d.id === atualizado.id ? atualizado : d))
+        lista.map((d) => (d._id === atualizado._id ? atualizado : d))
       )
       setEditando(false)
       setMsgModal({ tipo: 'sucesso', texto: 'Dados atualizados com sucesso.' })
@@ -273,12 +273,12 @@ export default function DentistasPage() {
     if (!window.confirm(`Deseja realmente ${acao} ${dentistaAberto.nome}?`)) return
     setMsgModal(null)
     try {
-      const atualizado = await api(`/dentistas/${dentistaAberto.id}/ativo`, {
+      const atualizado = await api(`/dentistas/${dentistaAberto._id}/ativo`, {
         method: 'PATCH',
       })
       setDentistaAberto(atualizado)
       setDentistas((lista) =>
-        lista.map((d) => (d.id === atualizado.id ? atualizado : d))
+        lista.map((d) => (d._id === atualizado._id ? atualizado : d))
       )
       setMsgModal({
         tipo: 'sucesso',
@@ -300,7 +300,7 @@ export default function DentistasPage() {
       return
     setMsgModal(null)
     try {
-      const data = await api(`/dentistas/${dentistaAberto.id}/redefinir-senha`, {
+      const data = await api(`/dentistas/${dentistaAberto._id}/redefinir-senha`, {
         method: 'PATCH',
       })
       setMsgModal({ tipo: 'sucesso', texto: data.mensagem })
@@ -318,8 +318,8 @@ export default function DentistasPage() {
       return
     setMsgModal(null)
     try {
-      await api(`/dentistas/${dentistaAberto.id}`, { method: 'DELETE' })
-      setDentistas((lista) => lista.filter((d) => d.id !== dentistaAberto.id))
+      await api(`/dentistas/${dentistaAberto._id}`, { method: 'DELETE' })
+      setDentistas((lista) => lista.filter((d) => d._id !== dentistaAberto._id))
       setDentistaAberto(null)
       setSucesso('Profissional excluído com sucesso.')
     } catch (err) {
@@ -650,7 +650,7 @@ export default function DentistasPage() {
             </thead>
             <tbody>
               {dentistas.map((d) => (
-                <tr key={d.id} className={d.ativo ? undefined : 'linha-inativa'}>
+                <tr key={d._id} className={d.ativo ? undefined : 'linha-inativa'}>
                   <td>{d.nome}</td>
                   <td>{cpfFormatado(d.cpf)}</td>
                   <td>

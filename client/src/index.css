@@ -1882,7 +1882,7 @@ footer {
 .btn-link {
   background: none;
   border: none;
-  padding: 4px 6px;
+  padding: 6px 10px;
   color: var(--gov-blue-vivid);
   font-size: 13px;
   font-weight: 700;
@@ -1890,6 +1890,7 @@ footer {
   align-items: center;
   gap: 6px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn-link:hover {
