@@ -92,6 +92,10 @@ public class Encaminhamento extends BaseEntity {
   @Column(name = "dentista_id")
   private String dentistaId;
 
+  /** Unidade de saúde do profissional no momento da emissão da guia. */
+  @Column(name = "unidade_saude")
+  private String unidadeSaude;
+
   /** Chave pública impressa na guia para validação do documento (XXXX-XXXX-XXXX-XXXX). */
   @Column(name = "codigo_verificador", length = 19)
   private String codigoVerificador;
@@ -136,6 +140,8 @@ public class Encaminhamento extends BaseEntity {
   public void setPontuacaoTriagem(int pontuacaoTriagem) { this.pontuacaoTriagem = pontuacaoTriagem; }
   public String getDentista() { return dentista; }
   public void setDentista(String dentista) { this.dentista = dentista; }
+  public String getUnidadeSaude() { return unidadeSaude; }
+  public void setUnidadeSaude(String unidadeSaude) { this.unidadeSaude = unidadeSaude; }
   public String getDentistaId() { return dentistaId; }
   public void setDentistaId(String dentistaId) { this.dentistaId = dentistaId; }
   public String getCodigoVerificador() { return codigoVerificador; }

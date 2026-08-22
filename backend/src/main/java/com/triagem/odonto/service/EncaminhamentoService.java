@@ -18,6 +18,7 @@ import com.triagem.odonto.security.CryptoService;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import org.springframework.scheduling.annotation.Scheduled;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,6 +32,7 @@ public class EncaminhamentoService {
 
   private static final Map<String, List<String>> TRANSICOES = Map.of(
       "agendado", List.of("pendente", "encaminhado"),
+      "encaminhado", List.of("agendado"),
       "cancelado", List.of("pendente", "encaminhado", "agendado"));
 
   private final EncaminhamentoRepository encaminhamentos;
@@ -59,6 +61,18 @@ public class EncaminhamentoService {
     return "dentista".equals(usuario.getRole())
         ? encaminhamentos.findByDentistaIdOrderByCreatedAtDesc(usuario.getId())
         : encaminhamentos.findAllByOrderByCreatedAtDesc();
+  }
+
+  /**
+   * Migra automaticamente para "concluido" as guias agendadas cujo horário da
+   * consulta já passou. Executa a cada minuto.
+   */
+  @Scheduled(fixedDelay = 60_000)
+  public void concluirAgendamentosPassados() {
+    for (Encaminhamento enc : encaminhamentos.findByStatusAndDataAgendamentoBefore("agendado", LocalDateTime.now())) {
+      enc.setStatus("concluido");
+      encaminhamentos.save(enc);
+    }
   }
 
   public Encaminhamento obter(String id, Usuario usuario) {
@@ -164,6 +178,7 @@ public class EncaminhamentoService {
     enc.setPontuacaoTriagem(pontuacao);
     enc.setDentista(dentista.getNome());
     enc.setDentistaId(dentista.getId());
+    enc.setUnidadeSaude(dentista.getUnidadeSaude());
     enc.setCodigoVerificador(gerarCodigoVerificador());
     Encaminhamento salvo = encaminhamentos.save(enc);
     auditoria.sucesso(dentista, "CRIOU_ENCAMINHAMENTO", "ENCAMINHAMENTO", salvo.getId());
@@ -179,7 +194,11 @@ public class EncaminhamentoService {
     Encaminhamento enc = encaminhamentos.findById(id)
         .orElseThrow(() -> RegraNegocioException.naoEncontrado("Encaminhamento não encontrado."));
     if (!TRANSICOES.get(status).contains(enc.getStatus())) {
-      String acao = "agendado".equals(status) ? "agendar" : "cancelar";
+      String acao = switch (status) {
+        case "agendado" -> "agendar";
+        case "encaminhado" -> "retornar para a lista de espera";
+        default -> "cancelar";
+      };
       throw RegraNegocioException.badRequest(
           "Não é possível " + acao + " uma guia com status \"" + enc.getStatus() + "\".");
     }
@@ -193,6 +212,9 @@ public class EncaminhamentoService {
       } catch (DateTimeParseException e) {
         throw RegraNegocioException.badRequest("Data e hora do agendamento inválidas.");
       }
+    } else if ("encaminhado".equals(status)) {
+      // Cancelamento do agendamento: volta para a lista de espera sem data marcada
+      enc.setDataAgendamento(null);
     }
 
     enc.setStatus(status);

@@ -885,6 +885,26 @@ textarea.form-control:focus {
   cursor: pointer;
 }
 
+/* Botão "Sair" no cabeçalho do modal de movimentação */
+.modal-sair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: var(--radius-sm);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.modal-sair:hover { background: rgba(255, 255, 255, 0.25); }
+
 .modal-body { padding: 22px; }
 
 /* Modal do informativo: mais largo e com rolagem para textos longos */
@@ -1570,6 +1590,29 @@ footer {
   border-color: var(--gov-blue-primary);
 }
 
+/* Seletores de hora e minuto lado a lado no agendamento */
+.selecao-horario {
+  display: flex;
+  gap: 8px;
+}
+
+.selecao-horario select {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #334155;
+  font-family: inherit;
+  background-color: #ffffff;
+  cursor: pointer;
+}
+
+.selecao-horario select:focus {
+  outline: none;
+  border-color: var(--gov-blue-primary);
+}
+
 .form-agendar-botoes {
   display: flex;
   align-items: center;
@@ -1588,6 +1631,11 @@ footer {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.btn-confirmar-agendar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btn-confirmar-agendar:hover { background-color: var(--gov-blue-dark); }

@@ -102,6 +102,8 @@ export default function EncaminhamentosPage() {
   const [movimentando, setMovimentando] = useState(null)
   const [modoMovimento, setModoMovimento] = useState('menu')
   const [dataAgenda, setDataAgenda] = useState('')
+  const [horaAgenda, setHoraAgenda] = useState('')
+  const [minutoAgenda, setMinutoAgenda] = useState('')
   const [erroAcao, setErroAcao] = useState('')
   const [filtros, setFiltros] = useState({
     especialidade: '',
@@ -166,6 +168,8 @@ export default function EncaminhamentosPage() {
     setMovimentando(null)
     setModoMovimento('menu')
     setDataAgenda('')
+    setHoraAgenda('')
+    setMinutoAgenda('')
     setErroAcao('')
   }
 
@@ -195,11 +199,17 @@ export default function EncaminhamentosPage() {
   }
 
   function confirmarAgendamento(id) {
-    if (!dataAgenda) {
+    if (!dataAgenda || !horaAgenda || !minutoAgenda) {
       setErroAcao('Informe a data e a hora da consulta.')
       return
     }
-    moverGuia(id, { status: 'agendado', dataAgendamento: dataAgenda })
+    const horario = `${horaAgenda}:${minutoAgenda}`
+    // Não permite agendar em momento anterior ao atual
+    if (new Date(`${dataAgenda}T${horario}`) < new Date()) {
+      setErroAcao('Não é possível agendar em data/horário anterior ao atual.')
+      return
+    }
+    moverGuia(id, { status: 'agendado', dataAgendamento: `${dataAgenda}T${horario}` })
   }
 
   // Pré-visualização da guia selecionada pela ação "Visualizar"
@@ -362,7 +372,7 @@ export default function EncaminhamentosPage() {
             <thead>
               <tr>
                 <th>Paciente</th>
-                <th>Dentista/Profissional</th>
+                <th>Unidade de saúde</th>
                 <th>Especialidade</th>
                 <th>Risco</th>
                 <th>Data</th>
@@ -375,7 +385,7 @@ export default function EncaminhamentosPage() {
                 return (
                   <tr key={e._id}>
                     <td>{e.paciente}</td>
-                    <td>{e.dentista}</td>
+                    <td>{e.unidadeSaude || '—'}</td>
                     <td>{e.especialidadeNome || e.especialidade?.nome || '—'}</td>
                     <td>
                       <span className={`badge-papel ${classeRisco(risco.nivel)}`}>
@@ -434,8 +444,8 @@ export default function EncaminhamentosPage() {
               <h3>
                 <i className="fa-solid fa-right-left"></i> Movimentação da guia
               </h3>
-              <button className="modal-close" onClick={fecharAcoes}>
-                &times;
+              <button type="button" className="modal-sair" onClick={fecharAcoes}>
+                <i className="fa-solid fa-right-from-bracket"></i> Sair
               </button>
             </div>
             <div className="modal-body">
@@ -459,10 +469,22 @@ export default function EncaminhamentosPage() {
                       onClick={() => {
                         setModoMovimento('agendar')
                         setDataAgenda('')
+                        setHoraAgenda('')
+                        setMinutoAgenda('')
                         setErroAcao('')
                       }}
                     >
                       <i className="fa-solid fa-calendar-plus"></i> Agendar
+                    </button>
+                  )}
+                  {movimentando.status === 'agendado' && (
+                    <button
+                      type="button"
+                      className="btn-menu-acao"
+                      onClick={() => setModoMovimento('desagendar')}
+                    >
+                      <i className="fa-solid fa-calendar-xmark"></i> Cancelar
+                      agendamento
                     </button>
                   )}
                   {['pendente', 'encaminhado', 'agendado'].includes(
@@ -473,25 +495,99 @@ export default function EncaminhamentosPage() {
                       className="btn-menu-acao cancelar"
                       onClick={() => setModoMovimento('cancelar')}
                     >
-                      <i className="fa-solid fa-ban"></i> Cancelar
+                      <i className="fa-solid fa-ban"></i> Cancelar encaminhamento
                     </button>
                   )}
                 </div>
               )}
 
+              {modoMovimento === 'desagendar' && (
+                <>
+                  <p className="modal-texto-confirmacao">
+                    Deseja realmente cancelar este agendamento? O paciente{' '}
+                    <strong>{movimentando.paciente}</strong> retornará à lista
+                    de espera nos encaminhamentos e poderá ser agendado
+                    novamente.
+                  </p>
+                  <div className="modal-botoes-confirmacao">
+                    <button
+                      type="button"
+                      className="btn-voltar-modal"
+                      onClick={() => setModoMovimento('menu')}
+                    >
+                      Não, voltar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-confirmar-agendar"
+                      onClick={() =>
+                        moverGuia(movimentando._id, { status: 'encaminhado' })
+                      }
+                    >
+                      <i className="fa-solid fa-calendar-xmark"></i> Sim,
+                      cancelar agendamento
+                    </button>
+                  </div>
+                </>
+              )}
+
               {modoMovimento === 'agendar' && (
                 <div className="form-agendar">
-                  <label htmlFor="agenda-modal">Data e hora da consulta</label>
-                  <input
-                    id="agenda-modal"
-                    type="datetime-local"
-                    value={dataAgenda}
-                    onChange={(ev) => setDataAgenda(ev.target.value)}
-                  />
+                  <div className="form-group">
+                    <label htmlFor="agenda-modal-data">Data da consulta</label>
+                    <input
+                      id="agenda-modal-data"
+                      type="date"
+                      min={new Date().toISOString().slice(0, 10)}
+                      value={dataAgenda}
+                      onChange={(ev) => {
+                        setDataAgenda(ev.target.value)
+                        setErroAcao('')
+                      }}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="agenda-modal-hora">Horário da consulta</label>
+                    <div className="selecao-horario">
+                      <select
+                        id="agenda-modal-hora"
+                        value={horaAgenda}
+                        onChange={(ev) => {
+                          setHoraAgenda(ev.target.value)
+                          setErroAcao('')
+                        }}
+                      >
+                        <option value="">Hora</option>
+                        {Array.from({ length: 14 }, (_, i) => String(i + 7).padStart(2, '0')).map(
+                          (h) => (
+                            <option key={h} value={h}>
+                              {h}h
+                            </option>
+                          )
+                        )}
+                      </select>
+                      <select
+                        aria-label="Minutos do horário da consulta"
+                        value={minutoAgenda}
+                        onChange={(ev) => {
+                          setMinutoAgenda(ev.target.value)
+                          setErroAcao('')
+                        }}
+                      >
+                        <option value="">Min</option>
+                        {['00', '15', '30', '45'].map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                   <div className="form-agendar-botoes">
                     <button
                       type="button"
                       className="btn-confirmar-agendar"
+                      disabled={!dataAgenda || !horaAgenda || !minutoAgenda}
                       onClick={() => confirmarAgendamento(movimentando._id)}
                     >
                       <i className="fa-solid fa-check"></i> Confirmar
@@ -514,8 +610,8 @@ export default function EncaminhamentosPage() {
                 <>
                   <p className="modal-texto-confirmacao">
                     Deseja realmente cancelar esta guia? O encaminhamento será
-                    movido para a aba <strong>Cancelados</strong> e não poderá
-                    ser agendado depois.
+                    movido para a aba <strong>Cancelados</strong> e{' '}
+                    <strong>esta ação não poderá ser desfeita</strong>.
                   </p>
                   <div className="modal-botoes-confirmacao">
                     <button
