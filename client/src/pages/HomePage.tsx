@@ -392,33 +392,67 @@ export default function HomePage() {
                     </div>
                   )}
                   {g.riscoFila && (
-                    <div
-                      className="resultado-item"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        background: 'var(--gov-blue-light, #eef3fb)',
-                        borderRadius: 8,
-                        padding: '8px 10px',
-                      }}
-                    >
-                      <i className="fa-solid fa-users"></i>
-                      <span>
-                        <strong>Fila de espera — {g.riscoFila}</strong> ({g.riscoTitulo} ·{' '}
-                        {g.riscoNivel}): você é o{' '}
-                        <strong>
-                          {g.posicaoFila}º de {g.totalFila}
-                        </strong>{' '}
-                        aguardando agendamento em {g.especialidade || 'atendimento'}
-                        {g.posicaoFila === 1
-                          ? ' — você é o próximo a ser agendado'
-                          : ` — ${g.posicaoFila - 1} ${
-                              g.posicaoFila - 1 === 1 ? 'pessoa' : 'pessoas'
-                            } na sua frente`}
-                        .
-                        {g.riscoTempo && ` Prazo de referência: ${g.riscoTempo}.`}
-                      </span>
+                    <div className="fila-card">
+                      <div className="fila-card-topo">
+                        <i className="fa-solid fa-users"></i>
+                        <span>Fila de espera</span>
+                        <span className="fila-badge">
+                          {g.riscoFila} · {g.riscoTitulo}
+                        </span>
+                      </div>
+
+                      <div className="fila-posicao">
+                        <div className="fila-posicao-numero">
+                          <span className="valor">{g.posicaoFila}º</span>
+                          <span className="rotulo">de {g.totalFila}</span>
+                        </div>
+                        <div className="fila-posicao-texto">
+                          {g.posicaoFila === 1 ? (
+                            <span className="fila-proximo">
+                              <i className="fa-solid fa-circle-check"></i>
+                              Você é o próximo a ser agendado
+                            </span>
+                          ) : (
+                            <span>
+                              <strong>{g.posicaoFila - 1}</strong>{' '}
+                              {g.posicaoFila - 1 === 1
+                                ? 'pessoa está'
+                                : 'pessoas estão'}{' '}
+                              na sua frente para o agendamento
+                            </span>
+                          )}
+                          <span>
+                            Classificação de risco:{' '}
+                            <strong>{g.riscoNivel}</strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="fila-barra">
+                        <div
+                          className="preenchimento"
+                          style={{
+                            width: `${
+                              g.totalFila > 0
+                                ? Math.round((g.posicaoFila / g.totalFila) * 100)
+                                : 100
+                            }%`,
+                          }}
+                        ></div>
+                      </div>
+
+                      <div className="fila-meta">
+                        {g.riscoTempo && (
+                          <span>
+                            <i className="fa-regular fa-clock"></i>
+                            Prazo de referência: <strong>{g.riscoTempo}</strong>
+                          </span>
+                        )}
+                        <span>
+                          <i className="fa-solid fa-list-ol"></i>
+                          Ordem de chegada na fila
+                        </span>
+                      </div>
                     </div>
                   )}
                   <div className="resultado-item">

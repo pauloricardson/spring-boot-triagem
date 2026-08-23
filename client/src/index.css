@@ -729,6 +729,125 @@ textarea.form-control:focus {
 
 .resultado-item strong { color: var(--gov-blue-dark); }
 
+/* Fila de espera do encaminhamento (consulta do paciente) */
+.fila-card {
+  margin: 10px 0 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(19, 81, 180, 0.25);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.fila-card-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--gov-blue-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.fila-card-topo i { color: var(--gov-blue-vivid); }
+
+.fila-badge {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  background-color: var(--gov-blue-light);
+  color: var(--gov-blue-vivid);
+  white-space: nowrap;
+}
+
+.fila-posicao {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--gov-blue-light);
+}
+
+.fila-posicao-numero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.fila-posicao-numero .valor {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--gov-blue-vivid);
+}
+
+.fila-posicao-numero .rotulo {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gov-blue-primary);
+}
+
+.fila-posicao-texto {
+  font-size: 12.5px;
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fila-posicao-texto strong { color: var(--gov-blue-dark); }
+
+.fila-proximo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  background-color: #dcfce7;
+  color: var(--gov-green);
+  width: fit-content;
+}
+
+.fila-barra {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 4px;
+  background-color: rgba(19, 81, 180, 0.15);
+  overflow: hidden;
+}
+
+.fila-barra .preenchimento {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--gov-blue-vivid), var(--gov-green));
+  transition: width 0.4s ease;
+}
+
+.fila-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #334155;
+}
+
+.fila-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fila-meta i { color: var(--gov-blue-vivid); font-size: 11px; }
+
 /* Seções inferiores */
 .bottom-sections-grid {
   display: grid;
