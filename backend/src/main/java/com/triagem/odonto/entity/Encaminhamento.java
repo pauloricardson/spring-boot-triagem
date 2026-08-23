@@ -101,7 +101,7 @@ public class Encaminhamento extends BaseEntity {
   private String codigoVerificador;
 
   @Column(nullable = false)
-  private String status = "pendente"; // pendente | encaminhado | agendado | concluido | cancelado
+  private String status = "encaminhado"; // encaminhado | agendado | concluido | cancelado
 
   @Column(name = "data_agendamento")
   private LocalDateTime dataAgendamento;

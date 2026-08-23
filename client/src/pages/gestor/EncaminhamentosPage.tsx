@@ -41,7 +41,7 @@ const abas = {
   '/gestor/encaminhamentos': {
     titulo: 'Encaminhados',
     subtitulo: 'Encaminhamentos enviados pelos dentistas',
-    filtro: (e) => e.status === 'encaminhado' || e.status === 'pendente',
+    filtro: (e) => e.status === 'encaminhado',
     // Campo usado no filtro por período: data de emissão da guia
     campoPeriodo: 'createdAt',
   },
@@ -452,7 +452,7 @@ export default function EncaminhamentosPage() {
                     </td>
                     <td>{formatarData(e.createdAt)}</td>
                     <td className="celula-acoes">
-                      {['pendente', 'encaminhado', 'agendado'].includes(e.status) && (
+                      {['encaminhado', 'agendado'].includes(e.status) && (
                         <button
                           type="button"
                           className="botao-acao"
@@ -520,9 +520,7 @@ export default function EncaminhamentosPage() {
 
               {modoMovimento === 'menu' && (
                 <div className="modal-botoes-confirmacao">
-                  {['pendente', 'encaminhado'].includes(
-                    movimentando.status
-                  ) && (
+                  {movimentando.status === 'encaminhado' && (
                     <button
                       type="button"
                       className="btn-menu-acao"
@@ -547,7 +545,7 @@ export default function EncaminhamentosPage() {
                       agendamento
                     </button>
                   )}
-                  {['pendente', 'encaminhado', 'agendado'].includes(
+                  {['encaminhado', 'agendado'].includes(
                     movimentando.status
                   ) && (
                     <button

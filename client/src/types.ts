@@ -83,7 +83,6 @@ export interface Slide {
 }
 
 export type StatusEncaminhamento =
-  | 'pendente'
   | 'encaminhado'
   | 'agendado'
   | 'concluido'

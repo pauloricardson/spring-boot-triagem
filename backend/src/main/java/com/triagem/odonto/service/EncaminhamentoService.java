@@ -15,25 +15,31 @@ import com.triagem.odonto.repository.PerguntaRepository;
 import com.triagem.odonto.repository.UnidadeRepository;
 import com.triagem.odonto.repository.UsuarioRepository;
 import com.triagem.odonto.security.CryptoService;
+import com.triagem.odonto.security.LoginRateLimiter;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /** Emissão, movimentação, reimpressão e validação pública das guias de encaminhamento. */
 @Service
 public class EncaminhamentoService {
 
   private static final Map<String, List<String>> TRANSICOES = Map.of(
-      "agendado", List.of("pendente", "encaminhado"),
+      "agendado", List.of("encaminhado"),
       "encaminhado", List.of("agendado"),
-      "cancelado", List.of("pendente", "encaminhado", "agendado"));
+      "cancelado", List.of("encaminhado", "agendado"));
 
   private final EncaminhamentoRepository encaminhamentos;
   private final PacienteRepository pacientes;
@@ -42,11 +48,12 @@ public class EncaminhamentoService {
   private final UsuarioRepository usuarios;
   private final UnidadeRepository unidades;
   private final AuditService auditoria;
+  private final LoginRateLimiter rateLimiter;
   private final SecureRandom random = new SecureRandom();
 
   public EncaminhamentoService(EncaminhamentoRepository encaminhamentos, PacienteRepository pacientes,
       EspecialidadeRepository especialidades, PerguntaRepository perguntas, UsuarioRepository usuarios,
-      UnidadeRepository unidades, AuditService auditoria) {
+      UnidadeRepository unidades, AuditService auditoria, LoginRateLimiter rateLimiter) {
     this.encaminhamentos = encaminhamentos;
     this.pacientes = pacientes;
     this.especialidades = especialidades;
@@ -54,6 +61,7 @@ public class EncaminhamentoService {
     this.usuarios = usuarios;
     this.unidades = unidades;
     this.auditoria = auditoria;
+    this.rateLimiter = rateLimiter;
   }
 
   /** Dentista vê apenas as próprias guias; gestor/admin veem todas. */
@@ -71,6 +79,18 @@ public class EncaminhamentoService {
   public void concluirAgendamentosPassados() {
     for (Encaminhamento enc : encaminhamentos.findByStatusAndDataAgendamentoBefore("agendado", LocalDateTime.now())) {
       enc.setStatus("concluido");
+      encaminhamentos.save(enc);
+    }
+  }
+
+  /**
+   * Migração de dados: guias criadas antes da remoção do status "pendente"
+   * passam a constar como "encaminhado" (lista de espera) na inicialização.
+   */
+  @EventListener(ApplicationReadyEvent.class)
+  public void migrarStatusPendente() {
+    for (Encaminhamento enc : encaminhamentos.findByStatus("pendente")) {
+      enc.setStatus("encaminhado");
       encaminhamentos.save(enc);
     }
   }
@@ -259,6 +279,79 @@ public class EncaminhamentoService {
     guia.put("status", enc.getStatus());
 
     return Map.of("valido", true, "guia", guia);
+  }
+
+  /**
+   * Consulta pública do andamento dos encaminhamentos do cidadão por CPF +
+   * data de nascimento. Devolve a lista ordenada por data/hora (mais recente
+   * primeiro), sem dados sensíveis; guias agendadas trazem a data e a hora
+   * da consulta explicitamente. Protegida contra enumeração pelo mesmo rate
+   * limiter do login (chave por IP).
+   */
+  public List<Map<String, Object>> consultarAndamento(String cpf, String dataNascimento) {
+    String cpfDigitos = cpf == null ? "" : cpf.replaceAll("\\D", "");
+    if (cpfDigitos.length() != 11) {
+      throw RegraNegocioException.badRequest("CPF inválido.");
+    }
+    LocalDate nascimento;
+    try {
+      nascimento = LocalDate.parse(dataNascimento == null ? "" : dataNascimento);
+    } catch (DateTimeParseException e) {
+      throw RegraNegocioException.badRequest("Informe a data de nascimento.");
+    }
+
+    String chave = "andamento:" + ipCliente();
+    if (rateLimiter.estaBloqueado(chave)) {
+      throw RegraNegocioException.proibido(
+          "Muitas tentativas. Aguarde alguns minutos antes de consultar novamente.");
+    }
+
+    List<Encaminhamento> lista =
+        encaminhamentos.findByCpfHmacAndDataNascimentoOrderByCreatedAtDesc(CryptoService.hmac(cpfDigitos), nascimento);
+    if (lista.isEmpty()) {
+      rateLimiter.registrarFalha(chave);
+      throw RegraNegocioException.naoEncontrado(
+          "Nenhum encaminhamento encontrado para o CPF e a data de nascimento informados.");
+    }
+    rateLimiter.limpar(chave);
+    auditoria.sucesso(null, "CONSULTOU_ANDAMENTO", "PACIENTE", cpfDigitos.substring(0, 3) + "********");
+
+    List<Map<String, Object>> guias = new ArrayList<>();
+    for (Encaminhamento enc : lista) {
+      Map<String, Object> guia = new HashMap<>();
+      guia.put("paciente", enc.getPaciente());
+      guia.put("cpf", enc.getCpf() != null ? enc.getCpf().replaceFirst("^(\\d{2})\\d{7}(\\d{2})$", "$1*.***.***-$2") : "");
+      guia.put("especialidade", enc.getEspecialidadeNome());
+      guia.put("dataEmissao", enc.getCreatedAt());
+      guia.put("local", localEmissao(enc));
+      guia.put("status", enc.getStatus());
+      if (enc.getDataAgendamento() != null) {
+        guia.put("dataAgendamento", enc.getDataAgendamento());
+      }
+      guias.add(guia);
+    }
+    return guias;
+  }
+
+  /** Unidade de saúde vinculada ao profissional solicitante da guia. */
+  private String localEmissao(Encaminhamento enc) {
+    if (enc.getDentistaId() == null) return "";
+    Usuario dentista = usuarios.findById(enc.getDentistaId()).orElse(null);
+    if (dentista == null || dentista.getUnidadeSaude() == null) return "";
+    Unidade unidade = unidades.findByApelido(dentista.getUnidadeSaude().trim()).orElse(null);
+    return unidade != null ? unidade.getNome() : dentista.getUnidadeSaude();
+  }
+
+  /** IP do cliente, respeitando o X-Forwarded-For do proxy (Nginx) na frente. */
+  private String ipCliente() {
+    var attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+    if (attrs == null) return "desconhecido";
+    HttpServletRequest request = attrs.getRequest();
+    String forwarded = request.getHeader("X-Forwarded-For");
+    if (forwarded != null && !forwarded.isBlank()) {
+      return forwarded.split(",")[0].trim();
+    }
+    return request.getRemoteAddr();
   }
 
   /** Guias antigas sem chave recebem uma na primeira consulta e a persistem. */

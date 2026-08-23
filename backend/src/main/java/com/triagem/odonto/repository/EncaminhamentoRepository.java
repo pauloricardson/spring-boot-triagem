@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface EncaminhamentoRepository extends JpaRepository<Encaminhamento, String> {
   List<Encaminhamento> findAllByOrderByCreatedAtDesc();
 
+  List<Encaminhamento> findByStatus(String status);
+
   List<Encaminhamento> findByStatusAndDataAgendamentoBefore(String status, LocalDateTime momento);
 
   List<Encaminhamento> findByDentistaIdOrderByCreatedAtDesc(String dentistaId);

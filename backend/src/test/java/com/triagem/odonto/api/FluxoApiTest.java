@@ -161,7 +161,7 @@ class FluxoApiTest {
     codigoVerificador = guia.get("codigoVerificador").asText();
 
     org.junit.jupiter.api.Assertions.assertEquals(10, guia.get("pontuacaoTriagem").asInt());
-    org.junit.jupiter.api.Assertions.assertEquals("pendente", guia.get("status").asText());
+    org.junit.jupiter.api.Assertions.assertEquals("encaminhado", guia.get("status").asText());
     org.junit.jupiter.api.Assertions.assertTrue(codigoVerificador.matches("[0-9A-F]{4}(-[0-9A-F]{4}){3}"));
   }
 
@@ -198,6 +198,43 @@ class FluxoApiTest {
 
   @Test
   @Order(8)
+  void consultaPublicaDeAndamentoPorCpfENascimento() throws Exception {
+    // Sem autenticação: lista as guias do cidadão ordenadas por data/hora
+    mvc.perform(get("/api/validacao/andamento")
+            .param("cpf", "987.654.321-00").param("dataNascimento", "1990-05-10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].paciente").value("Joao Silva"))
+        .andExpect(jsonPath("$[0].status").value("encaminhado"))
+        .andExpect(jsonPath("$[0].cpf").value("98*.***.***-00"));
+
+    // Agendada: a data e a hora da consulta vêm explicitamente
+    mvc.perform(patch("/api/encaminhamentos/{id}/status", encaminhamentoId)
+            .header("Authorization", "Bearer " + tokenGestor)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"agendado\",\"dataAgendamento\":\"2026-09-01T10:30:00\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/validacao/andamento")
+            .param("cpf", "98765432100").param("dataNascimento", "1990-05-10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].status").value("agendado"))
+        .andExpect(jsonPath("$[0].dataAgendamento").value("2026-09-01T10:30:00"));
+
+    // Nascimento divergente não encontra nada
+    mvc.perform(get("/api/validacao/andamento")
+            .param("cpf", "98765432100").param("dataNascimento", "1991-01-01"))
+        .andExpect(status().isNotFound());
+
+    // Devolve a guia à lista de espera para o teste de agendamento seguinte
+    mvc.perform(patch("/api/encaminhamentos/{id}/status", encaminhamentoId)
+            .header("Authorization", "Bearer " + tokenGestor)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"encaminhado\"}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  @Order(9)
   void gestorAgendaGuiaEstatisticasAtualizam() throws Exception {
     mvc.perform(patch("/api/encaminhamentos/{id}/status", encaminhamentoId)
             .header("Authorization", "Bearer " + tokenGestor)
@@ -225,7 +262,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(9)
+  @Order(10)
   void slidesComUploadDeImagem() throws Exception {
     MockMultipartFile imagem = new MockMultipartFile(
         "imagem", "slide.png", MediaType.IMAGE_PNG_VALUE, new byte[] {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3, 4});
@@ -257,7 +294,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(10)
+  @Order(11)
   void rbacBloqueiaAcessoIndevido() throws Exception {
     // Dentista não acessa estatísticas nem gestão de usuários
     mvc.perform(get("/api/estatisticas").header("Authorization", "Bearer " + tokenDentista))
@@ -277,7 +314,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(11)
+  @Order(12)
   void logoutInvalidaOToken() throws Exception {
     String token = login("12345678909", "admin123");
     mvc.perform(get("/api/usuarios").header("Authorization", "Bearer " + token))
@@ -289,7 +326,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(12)
+  @Order(13)
   void trocaDeSenhaInvalidaTokenAntigo() throws Exception {
     // Primeiro acesso permite trocar sem informar a senha atual (POST, como o frontend envia)
     MvcResult troca = mvc.perform(post("/api/auth/alterar-senha").header("Authorization", "Bearer " + tokenGestor)
@@ -314,7 +351,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(13)
+  @Order(14)
   void cpfETelefoneFicamCriptografadosNoBanco() {
     String cpfNoBanco = jdbc.queryForObject(
         "SELECT cpf FROM pacientes WHERE id = ?", String.class, pacienteId);
@@ -330,7 +367,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(14)
+  @Order(15)
   void auditoriaRegistrouAsOperacoesPrincipais() {
     for (String acao : new String[] {"LOGIN", "CRIOU_USUARIO", "CRIOU_DENTISTA", "CRIOU_PACIENTE",
         "CRIOU_ENCAMINHAMENTO", "VALIDOU_GUIA", "ALTEROU_STATUS_ENCAMINHAMENTO", "VISUALIZOU_PACIENTE"}) {
@@ -346,7 +383,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(15)
+  @Order(16)
   void senhaInvalidaERejeitadaEAuditoriaRegistraFalha() throws Exception {
     mvc.perform(post("/api/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
@@ -359,7 +396,7 @@ class FluxoApiTest {
   }
 
   @Test
-  @Order(16)
+  @Order(17)
   void perguntasReordenamEClassificacaoPadraoExistem() throws Exception {
     mvc.perform(put("/api/perguntas/ordem").header("Authorization", "Bearer " + tokenGestor)
             .contentType(MediaType.APPLICATION_JSON)

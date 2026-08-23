@@ -12,10 +12,7 @@ const rotuloStatus = {
 }
 
 // Cada status tem uma cor própria no badge (azul, laranja, verde e vermelho).
-// Guias antigas criadas com o status inicial "pendente" aparecem como
-// "Encaminhado", o mesmo critério da aba de encaminhados do gestor.
 const classeStatus = {
-  pendente: 'encaminhado',
   encaminhado: 'encaminhado',
   agendado: 'agendado',
   concluido: 'concluido',

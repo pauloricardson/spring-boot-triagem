@@ -7,7 +7,6 @@ import { maskCPF, isValidCPF, onlyDigits, cpfFormatado } from '../../utils/cpf'
 import { formatarData as formatarDataLocal } from '../../utils/data'
 
 const rotulosStatus = {
-  pendente: 'Pendente',
   encaminhado: 'Encaminhado',
   agendado: 'Agendado',
   concluido: 'Concluído',

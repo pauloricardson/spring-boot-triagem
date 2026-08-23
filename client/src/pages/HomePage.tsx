@@ -1,11 +1,50 @@
 import { useEffect, useState } from 'react'
 import { api } from '../services/api'
+import { maskCPF, isValidCPF } from '../utils/cpf'
+import { formatarData } from '../utils/data'
+
+const rotuloStatus = {
+  encaminhado: 'Encaminhado',
+  agendado: 'Agendado',
+  concluido: 'Concluído',
+  cancelado: 'Cancelado',
+}
+
+const classeStatus = {
+  encaminhado: 'encaminhado',
+  agendado: 'agendado',
+  concluido: 'concluido',
+  cancelado: 'cancelado',
+}
+
+const situacaoStatus = {
+  encaminhado: 'Encaminhamento recebido pela regulação municipal. Aguarde o agendamento da consulta.',
+  agendado: 'Consulta agendada. Compareça no local na data e no horário marcados.',
+  concluido: 'Atendimento concluído.',
+  cancelado: 'Encaminhamento cancelado. Procure a unidade de saúde para nova orientação.',
+}
+
+/** Data e hora por extenso, ex.: 01/09/2026 às 10:30. */
+function formatarDataHora(valor) {
+  const data = valor ? new Date(valor) : null
+  if (!data || Number.isNaN(data.getTime())) return '—'
+  const dataFmt = data.toLocaleDateString('pt-BR')
+  const hora = String(data.getHours()).padStart(2, '0')
+  const minuto = String(data.getMinutes()).padStart(2, '0')
+  return `${dataFmt} às ${hora}:${minuto}`
+}
 
 export default function HomePage() {
   const [slides, setSlides] = useState([])
   const [indice, setIndice] = useState(0)
-  const [resultadoAberto, setResultadoAberto] = useState(false)
   const [slideAberto, setSlideAberto] = useState(null)
+
+  const [cpf, setCpf] = useState('')
+  const [nascimento, setNascimento] = useState('')
+  const [consultando, setConsultando] = useState(false)
+  const [erroConsulta, setErroConsulta] = useState('')
+  const [guias, setGuias] = useState([])
+  const [resultadoAberto, setResultadoAberto] = useState(false)
 
   // Carrega os informativos publicados pelo gestor
   useEffect(() => {
@@ -31,6 +70,30 @@ export default function HomePage() {
     setIndice(
       (atual) => (atual + direcao + slides.length) % slides.length
     )
+  }
+
+  function consultarAndamento(e) {
+    e.preventDefault()
+    setErroConsulta('')
+    if (!isValidCPF(cpf)) {
+      setErroConsulta('Informe um CPF válido.')
+      return
+    }
+    if (!nascimento) {
+      setErroConsulta('Informe a data de nascimento.')
+      return
+    }
+    setConsultando(true)
+    api(
+      `/validacao/andamento?cpf=${encodeURIComponent(cpf)}&dataNascimento=${nascimento}`
+    )
+      .then((lista) => {
+        // O servidor já devolve ordenado por data/hora (mais recente primeiro)
+        setGuias(Array.isArray(lista) ? lista : [])
+        setResultadoAberto(true)
+      })
+      .catch((err) => setErroConsulta(err.message || 'Não foi possível consultar.'))
+      .finally(() => setConsultando(false))
   }
 
   return (
@@ -124,12 +187,7 @@ export default function HomePage() {
             </div>
 
             <div className="card-consulta-body">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  setResultadoAberto(true)
-                }}
-              >
+              <form onSubmit={consultarAndamento}>
                 <div className="form-group">
                   <label htmlFor="cpf">CPF do Paciente</label>
                   <div className="input-box">
@@ -139,6 +197,8 @@ export default function HomePage() {
                       id="cpf"
                       placeholder="000.000.000-00"
                       maxLength={14}
+                      value={cpf}
+                      onChange={(e) => setCpf(maskCPF(e.target.value))}
                       required
                     />
                   </div>
@@ -151,13 +211,32 @@ export default function HomePage() {
                   <label htmlFor="nascimento">Data de Nascimento</label>
                   <div className="input-box">
                     <i className="fa-solid fa-calendar-days input-icon"></i>
-                    <input type="date" id="nascimento" required />
+                    <input
+                      type="date"
+                      id="nascimento"
+                      value={nascimento}
+                      onChange={(e) => setNascimento(e.target.value)}
+                      required
+                    />
                   </div>
                 </div>
 
-                <button type="submit" className="btn-consultar">
+                {erroConsulta && (
+                  <p
+                    className="form-hint"
+                    style={{ color: 'var(--gov-red)', fontWeight: 600 }}
+                  >
+                    {erroConsulta}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="btn-consultar"
+                  disabled={consultando}
+                >
                   <i className="fa-solid fa-magnifying-glass"></i>
-                  <span>Verificar Situação</span>
+                  <span>{consultando ? 'Consultando...' : 'Verificar Situação'}</span>
                 </button>
               </form>
             </div>
@@ -282,31 +361,53 @@ export default function HomePage() {
             </button>
           </div>
           <div className="modal-body">
-            <div className="resultado-box" style={{ boxShadow: 'none' }}>
-              <div className="resultado-header">
-                <h4>Protocolo: #IGT-2026-0000</h4>
-                <span className="badge-status">EM ANÁLISE</span>
+            {guias.length === 0 ? (
+              <div className="resultado-box" style={{ boxShadow: 'none' }}>
+                <div className="resultado-item">
+                  Nenhum encaminhamento encontrado para os dados informados.
+                </div>
               </div>
-              <div className="resultado-item">
-                <strong>Situação:</strong>{' '}
-                <span>
-                  Encaminhamento recebido pela regulação municipal.
-                </span>
-              </div>
-              <div className="resultado-item">
-                <strong>Especialidade:</strong> A definir
-              </div>
-              <div
-                className="resultado-item"
-                style={{
-                  fontSize: '11.5px',
-                  color: '#64748b',
-                  marginTop: '4px',
-                }}
-              >
-                * A consulta de encaminhamentos estará disponível em breve.
-              </div>
-            </div>
+            ) : (
+              guias.map((g, i) => (
+                <div
+                  key={i}
+                  className="resultado-box"
+                  style={{ boxShadow: 'none', marginBottom: 10 }}
+                >
+                  <div className="resultado-header">
+                    <h4>
+                      Encaminhamento {g.especialidade ? `— ${g.especialidade}` : ''}
+                    </h4>
+                    <span className={`badge-papel ${classeStatus[g.status] || 'encaminhado'}`}>
+                      {rotuloStatus[g.status] || g.status}
+                    </span>
+                  </div>
+                  {g.dataAgendamento && (
+                    <div
+                      className="resultado-item"
+                      style={{ fontSize: '14px', fontWeight: 700 }}
+                    >
+                      <i className="fa-solid fa-calendar-check"></i>{' '}
+                      Consulta: {formatarDataHora(g.dataAgendamento)}
+                    </div>
+                  )}
+                  <div className="resultado-item">
+                    <strong>Situação:</strong> <span>{situacaoStatus[g.status] || ''}</span>
+                  </div>
+                  <div className="resultado-item">
+                    <strong>Paciente:</strong> {g.paciente} ({g.cpf})
+                  </div>
+                  <div className="resultado-item">
+                    <strong>Emitido em:</strong> {formatarDataHora(g.dataEmissao)}
+                  </div>
+                  {g.local && (
+                    <div className="resultado-item">
+                      <strong>Local de emissão:</strong> {g.local}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
             <button
               className="btn-login"
               style={{ backgroundColor: 'var(--gov-blue-dark)', width: '100%' }}

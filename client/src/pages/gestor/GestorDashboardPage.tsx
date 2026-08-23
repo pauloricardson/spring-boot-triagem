@@ -63,7 +63,6 @@ export default function GestorDashboardPage() {
 
   // Rosca: distribuição de todas as guias por status
   const coresStatus = {
-    pendente: '#f8c100',
     encaminhado: '#1351b4',
     agendado: '#0f766e',
     concluido: '#15803d',
@@ -187,11 +186,9 @@ export default function GestorDashboardPage() {
                     className="legend-dot"
                     style={{ backgroundColor: coresStatus[status] }}
                   ></span>
-                  {status === 'pendente'
-                    ? 'Pendentes'
-                    : status === 'encaminhado'
-                      ? 'Encaminhados'
-                      : status === 'agendado'
+                  {status === 'encaminhado'
+                    ? 'Encaminhados'
+                    : status === 'agendado'
                         ? 'Agendados'
                         : status === 'concluido'
                           ? 'Concluídos'

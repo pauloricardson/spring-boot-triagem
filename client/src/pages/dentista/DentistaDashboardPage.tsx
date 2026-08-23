@@ -59,11 +59,10 @@ export default function DentistaDashboardPage() {
                 new Date(b.dataAgendamento).getTime()
             )
         )
-        // Aguardando agendamento: guias emitidas (pendente) ou já
-        // encaminhadas à regulação, ambas ainda sem consulta marcada
+        // Aguardando agendamento: guias encaminhadas à regulação
+        // ainda sem consulta marcada
         setAguardando(
-          minhas.filter((e) => ['pendente', 'encaminhado'].includes(e.status))
-            .length
+          minhas.filter((e) => e.status === 'encaminhado').length
         )
       })
       .catch(() => setErroAgendados('Não foi possível carregar os agendamentos.'))
