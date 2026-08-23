@@ -391,6 +391,36 @@ export default function HomePage() {
                       Consulta: {formatarDataHora(g.dataAgendamento)}
                     </div>
                   )}
+                  {g.riscoFila && (
+                    <div
+                      className="resultado-item"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        background: 'var(--gov-blue-light, #eef3fb)',
+                        borderRadius: 8,
+                        padding: '8px 10px',
+                      }}
+                    >
+                      <i className="fa-solid fa-users"></i>
+                      <span>
+                        <strong>Fila de espera — {g.riscoFila}</strong> ({g.riscoTitulo} ·{' '}
+                        {g.riscoNivel}): você é o{' '}
+                        <strong>
+                          {g.posicaoFila}º de {g.totalFila}
+                        </strong>{' '}
+                        aguardando agendamento em {g.especialidade || 'atendimento'}
+                        {g.posicaoFila === 1
+                          ? ' — você é o próximo a ser agendado'
+                          : ` — ${g.posicaoFila - 1} ${
+                              g.posicaoFila - 1 === 1 ? 'pessoa' : 'pessoas'
+                            } na sua frente`}
+                        .
+                        {g.riscoTempo && ` Prazo de referência: ${g.riscoTempo}.`}
+                      </span>
+                    </div>
+                  )}
                   <div className="resultado-item">
                     <strong>Situação:</strong> <span>{situacaoStatus[g.status] || ''}</span>
                   </div>

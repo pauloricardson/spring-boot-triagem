@@ -12,6 +12,8 @@ public interface EncaminhamentoRepository extends JpaRepository<Encaminhamento, 
 
   List<Encaminhamento> findByStatus(String status);
 
+  List<Encaminhamento> findByEspecialidadeIdAndStatusOrderByCreatedAtAsc(String especialidadeId, String status);
+
   List<Encaminhamento> findByStatusAndDataAgendamentoBefore(String status, LocalDateTime momento);
 
   List<Encaminhamento> findByDentistaIdOrderByCreatedAtDesc(String dentistaId);

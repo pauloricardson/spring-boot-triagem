@@ -4,6 +4,7 @@ import com.triagem.odonto.common.RegraNegocioException;
 import com.triagem.odonto.entity.Encaminhamento;
 import com.triagem.odonto.entity.Especialidade;
 import com.triagem.odonto.entity.Paciente;
+import com.triagem.odonto.entity.RegraClassificacao;
 import com.triagem.odonto.entity.Pergunta;
 import com.triagem.odonto.entity.RespostaTriagem;
 import com.triagem.odonto.entity.Unidade;
@@ -49,11 +50,13 @@ public class EncaminhamentoService {
   private final UnidadeRepository unidades;
   private final AuditService auditoria;
   private final LoginRateLimiter rateLimiter;
+  private final ClassificacaoService classificacao;
   private final SecureRandom random = new SecureRandom();
 
   public EncaminhamentoService(EncaminhamentoRepository encaminhamentos, PacienteRepository pacientes,
       EspecialidadeRepository especialidades, PerguntaRepository perguntas, UsuarioRepository usuarios,
-      UnidadeRepository unidades, AuditService auditoria, LoginRateLimiter rateLimiter) {
+      UnidadeRepository unidades, AuditService auditoria, LoginRateLimiter rateLimiter,
+      ClassificacaoService classificacao) {
     this.encaminhamentos = encaminhamentos;
     this.pacientes = pacientes;
     this.especialidades = especialidades;
@@ -62,6 +65,7 @@ public class EncaminhamentoService {
     this.unidades = unidades;
     this.auditoria = auditoria;
     this.rateLimiter = rateLimiter;
+    this.classificacao = classificacao;
   }
 
   /** Dentista vê apenas as próprias guias; gestor/admin veem todas. */
@@ -350,9 +354,52 @@ public class EncaminhamentoService {
       if (enc.getDataAgendamento() != null) {
         guia.put("dataAgendamento", enc.getDataAgendamento());
       }
+      // Guias na lista de espera trazem a fila de classificação de risco
+      // (dentro da especialidade) e a posição do cidadão nessa fila
+      if ("encaminhado".equals(enc.getStatus())) {
+        RegraClassificacao regra = regraRisco(enc.getPontuacaoTriagem());
+        guia.put("riscoTitulo", regra.getTitulo());
+        guia.put("riscoNivel", regra.getNivel());
+        guia.put("riscoFila", regra.getFila());
+        guia.put("riscoTempo", regra.getTempo());
+        int[] posicao = posicaoNaFila(enc, regra);
+        guia.put("posicaoFila", posicao[0]);
+        guia.put("totalFila", posicao[1]);
+      }
       guias.add(guia);
     }
     return guias;
+  }
+
+  /** Regra da matriz de risco aplicável à pontuação: maior mínimo que caiba. */
+  private RegraClassificacao regraRisco(int pontuacao) {
+    return classificacao.obter().getRegras().stream()
+        .sorted(java.util.Comparator.comparingInt(RegraClassificacao::getMinimo).reversed())
+        .filter(r -> r.getMinimo() <= pontuacao)
+        .findFirst()
+        .orElse(classificacao.obter().getRegras().stream()
+            .min(java.util.Comparator.comparingInt(RegraClassificacao::getMinimo))
+            .orElseThrow());
+  }
+
+  /**
+   * Posição na fila: candidatos da mesma especialidade, no aguardo de
+   * agendamento, classificados na mesma fila de risco, ordenados por data e
+   * hora da emissão. Cada fila opera de forma independente das demais.
+   */
+  private int[] posicaoNaFila(Encaminhamento enc, RegraClassificacao regra) {
+    if (enc.getEspecialidadeId() == null) return new int[] {1, 1};
+    List<Encaminhamento> mesmaFila = encaminhamentos
+        .findByEspecialidadeIdAndStatusOrderByCreatedAtAsc(enc.getEspecialidadeId(), "encaminhado")
+        .stream()
+        .filter(e -> regraRisco(e.getPontuacaoTriagem()).getFila().equals(regra.getFila()))
+        .toList();
+    int posicao = 1;
+    for (Encaminhamento e : mesmaFila) {
+      if (e.getId().equals(enc.getId())) break;
+      posicao++;
+    }
+    return new int[] {Math.min(posicao, mesmaFila.size()), mesmaFila.size()};
   }
 
   /** Nome da unidade de emissão congelado na guia; fallback para guias antigas. */
