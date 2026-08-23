@@ -1,12 +1,100 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Painel } from '../../components/Layout'
 import GuiaEncaminhamento from '../../components/GuiaEncaminhamento'
 import { useAuth } from '../../context/AuthContext'
 import { api } from '../../services/api'
-import { maskCPF, isValidCPF, onlyDigits } from '../../utils/cpf'
+import { maskCPF, isValidCPF, onlyDigits, cpfFormatado } from '../../utils/cpf'
+
+// Classificação de risco (mesma lógica usada pelo painel do gestor)
+function classificarRisco(pontuacao, regras) {
+  const ordenadas = [...(regras?.length ? regras : [])].sort(
+    (a, b) => b.minimo - a.minimo
+  )
+  for (const regra of ordenadas) {
+    if (pontuacao >= regra.minimo) return regra
+  }
+  return ordenadas[ordenadas.length - 1]
+}
+
+// Cor de cada nível de risco no gráfico (do mais grave ao menos grave)
+const coresRisco = {
+  altissimo: 'var(--gov-red)',
+  alto: '#1351b4',
+  medio: '#f8c100',
+  baixo: '#15803d',
+}
+
+function corDoNivel(nivel) {
+  if (!nivel) return '#94a3b8'
+  if (nivel.includes('Altíssimo')) return coresRisco.altissimo
+  if (nivel.includes('Alto')) return coresRisco.alto
+  if (nivel.includes('Médio')) return coresRisco.medio
+  if (nivel.includes('Baixo')) return coresRisco.baixo
+  return '#94a3b8'
+}
 
 export default function DentistaDashboardPage() {
   const { user } = useAuth()
+
+  // Pacientes com consulta agendada (guias emitidas por este profissional)
+  const [agendados, setAgendados] = useState([])
+  const [aguardando, setAguardando] = useState(0)
+  const [erroAgendados, setErroAgendados] = useState('')
+  // Todas as guias do dentista + regras de risco para o gráfico
+  const [minhasGuias, setMinhasGuias] = useState([])
+  const [regrasRisco, setRegrasRisco] = useState([])
+
+  useEffect(() => {
+    api('/encaminhamentos')
+      .then((lista) => {
+        // Apenas guias emitidas por este profissional
+        const minhas = lista.filter((e) => e.dentistaId === user?._id)
+        setMinhasGuias(minhas)
+        setAgendados(
+          minhas
+            .filter((e) => e.status === 'agendado' && e.dataAgendamento)
+            .sort(
+              (a, b) =>
+                new Date(a.dataAgendamento).getTime() -
+                new Date(b.dataAgendamento).getTime()
+            )
+        )
+        // Aguardando agendamento: guias emitidas (pendente) ou já
+        // encaminhadas à regulação, ambas ainda sem consulta marcada
+        setAguardando(
+          minhas.filter((e) => ['pendente', 'encaminhado'].includes(e.status))
+            .length
+        )
+      })
+      .catch(() => setErroAgendados('Não foi possível carregar os agendamentos.'))
+    api('/classificacao-risco')
+      .then((c) => setRegrasRisco(c?.regras || []))
+      .catch(() => {})
+  }, [user?._id])
+
+  // Distribuição dos encaminhamentos do dentista por nível de risco,
+  // na ordem de gravidade definida na matriz do gestor
+  const regrasOrdenadas = [...(regrasRisco.length ? regrasRisco : [])].sort(
+    (a, b) => b.minimo - a.minimo
+  )
+  const contagemPorNivel = regrasOrdenadas.map((regra) => ({
+    nivel: regra.nivel,
+    total: minhasGuias.filter(
+      (e) => classificarRisco(e.pontuacaoTriagem || 0, regrasRisco)?.nivel === regra.nivel
+    ).length,
+  }))
+  const totalGuias = minhasGuias.length
+  // Monta o degradê circular do gráfico conforme a participação de cada nível
+  let acumulado = 0
+  const gradientes = contagemPorNivel.map(({ nivel, total }) => {
+    const inicio = totalGuias ? (acumulado / totalGuias) * 100 : 0
+    acumulado += total
+    const fim = totalGuias ? (acumulado / totalGuias) * 100 : 0
+    return `${corDoNivel(nivel)} ${inicio}% ${fim}%`
+  })
+  const gradienteRosca = gradientes.length
+    ? `conic-gradient(${gradientes.join(', ')})`
+    : 'conic-gradient(#94a3b8 0% 100%)'
 
   // Reimpressão de guia: busca por CPF + data de nascimento
   const [cpfReimpressao, setCpfReimpressao] = useState('')
@@ -178,20 +266,50 @@ export default function DentistaDashboardPage() {
         {/* Espaço dos pacientes agendados */}
         <div className="card">
           <h3>
-            <i className="fa-solid fa-calendar-day"></i> Pacientes Agendados
-            <span className="badge-prototype">
-              <i className="fa-solid fa-hourglass-half"></i> Em breve
-            </span>
+            <i className="fa-solid fa-calendar-day"></i> Pacientes Agendados (
+            {agendados.length})
           </h3>
           <p className="card-sub">
-            Aqui serão exibidos os pacientes com agendamento confirmado para os
-            próximos dias.
+            Pacientes com consulta agendada, do mais próximo para o mais
+            distante.
           </p>
-          <div className="chart-bars" style={{ justifyContent: 'center', minHeight: 180 }}>
-            <div className="notice-badge" style={{ maxWidth: 320, margin: '0 auto' }}>
-              <i className="fa-solid fa-circle-info"></i>
-              <span>Nenhum agendamento no momento.</span>
+
+          {erroAgendados && (
+            <div className="msg-erro">
+              <i className="fa-solid fa-circle-exclamation"></i>
+              <span>{erroAgendados}</span>
             </div>
+          )}
+
+          <div className="tabela-wrap">
+            <table className="tabela">
+              <thead>
+                <tr>
+                  <th>Paciente</th>
+                  <th>CPF</th>
+                  <th>Data/Hora do Agendamento</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agendados.map((e) => (
+                  <tr key={e._id}>
+                    <td>{e.paciente}</td>
+                    <td>{cpfFormatado(e.cpf)}</td>
+                    <td>
+                      {new Date(e.dataAgendamento).toLocaleString('pt-BR', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
+                    </td>
+                  </tr>
+                ))}
+                {agendados.length === 0 && !erroAgendados && (
+                  <tr>
+                    <td colSpan={3}>Nenhum agendamento no momento.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -202,12 +320,9 @@ export default function DentistaDashboardPage() {
             <div className="cabecalho-lista" style={{ marginBottom: 0 }}>
               <h3 style={{ margin: 0 }}>
                 <i className="fa-solid fa-clock"></i> Aguardando Agendamento
-                <span className="badge-prototype">
-                  <i className="fa-solid fa-hourglass-half"></i> Em breve
-                </span>
               </h3>
               <span className="stat-value" style={{ fontSize: '1.75rem', fontWeight: 700, color: '#f8c100' }}>
-                0
+                {aguardando}
               </span>
             </div>
             <p className="card-sub" style={{ marginTop: 8 }}>
@@ -219,36 +334,35 @@ export default function DentistaDashboardPage() {
           <div className="card">
             <h3>
               <i className="fa-solid fa-chart-pie"></i> Encaminhamentos por Risco
-              <span className="badge-prototype">
-                <i className="fa-solid fa-hourglass-half"></i> Em breve
-              </span>
+              ({totalGuias})
             </h3>
-            <p className="card-sub">Distribuição por classificação de risco (protótipo).</p>
+            <p className="card-sub">
+              Distribuição dos seus encaminhamentos por classificação de risco.
+            </p>
             <div className="chart-donut-area">
               <div
                 className="chart-donut"
-                style={{
-                  background:
-                    'conic-gradient(#15803d 0% 30%, #f8c100 30% 55%, #1351b4 55% 80%, #94a3b8 80% 100%)',
-                }}
+                style={{ background: gradienteRosca }}
               ></div>
               <div className="donut-legend">
-                <div className="donut-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#15803d' }}></span>
-                  Baixo
-                </div>
-                <div className="donut-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#f8c100' }}></span>
-                  Médio
-                </div>
-                <div className="donut-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#1351b4' }}></span>
-                  Alto
-                </div>
-                <div className="donut-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#94a3b8' }}></span>
-                  Urgente
-                </div>
+                {contagemPorNivel.map(({ nivel, total }) => (
+                  <div className="donut-legend-item" key={nivel}>
+                    <span
+                      className="legend-dot"
+                      style={{ backgroundColor: corDoNivel(nivel) }}
+                    ></span>
+                    {nivel} — {total}
+                  </div>
+                ))}
+                {totalGuias === 0 && (
+                  <div className="donut-legend-item">
+                    <span
+                      className="legend-dot"
+                      style={{ backgroundColor: '#94a3b8' }}
+                    ></span>
+                    Nenhum encaminhamento ainda
+                  </div>
+                )}
               </div>
             </div>
           </div>

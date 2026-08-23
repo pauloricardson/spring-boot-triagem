@@ -7,6 +7,7 @@ import com.triagem.odonto.entity.Usuario;
 import com.triagem.odonto.repository.PacienteRepository;
 import com.triagem.odonto.security.CryptoService;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
@@ -35,6 +36,22 @@ public class PacienteService {
     resposta.put("encontrado", paciente != null);
     resposta.put("paciente", paciente);
     return resposta;
+  }
+
+  /** Busca de pacientes por CPF (11 dígitos) ou por trecho do nome. */
+  public List<Paciente> buscar(String termo) {
+    String consulta = termo == null ? "" : termo.trim();
+    if (consulta.isEmpty()) {
+      return List.of();
+    }
+    String digitos = consulta.replaceAll("\\D", "");
+    if (digitos.length() == 11) {
+      return pacientes.findByCpfHmac(CryptoService.hmac(digitos)).stream().toList();
+    }
+    if (!digitos.isEmpty() && digitos.length() < 11 && consulta.equals(digitos)) {
+      throw RegraNegocioException.badRequest("Informe o CPF completo ou busque pelo nome.");
+    }
+    return pacientes.findTop30ByNomeContainingIgnoreCase(consulta);
   }
 
   public Paciente criar(PacienteRequest dados, Usuario usuario) {
@@ -76,6 +93,17 @@ public class PacienteService {
     paciente.setTelefone(dados.telefone().trim());
     paciente.setNomeMae(dados.nomeMae().trim());
     paciente.setMunicipioNascimento(dados.municipioNascimento().trim());
+    paciente.setEndereco(dados.endereco() == null ? null : dados.endereco().trim());
     return paciente;
+  }
+
+  /** Exclusão do cadastro: as guias já emitidas preservam a cópia dos dados. */
+  public void excluir(String id, Usuario usuario) {
+    Paciente paciente = pacientes.findById(id).orElse(null);
+    if (paciente == null) {
+      throw RegraNegocioException.naoEncontrado("Paciente não encontrado.");
+    }
+    pacientes.delete(paciente);
+    auditoria.sucesso(usuario, "EXCLUIU_PACIENTE", "PACIENTE", id);
   }
 }

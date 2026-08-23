@@ -38,6 +38,10 @@ public class Paciente extends BaseEntity {
   @Column(name = "municipio_nascimento", nullable = false)
   private String municipioNascimento;
 
+  @Column(columnDefinition = "TEXT")
+  @Convert(converter = CampoCriptografadoConverter.class)
+  private String endereco;
+
   public String getNome() { return nome; }
   public void setNome(String nome) { this.nome = nome; }
   public String getCpf() { return cpf; }
@@ -54,4 +58,6 @@ public class Paciente extends BaseEntity {
   public void setNomeMae(String nomeMae) { this.nomeMae = nomeMae; }
   public String getMunicipioNascimento() { return municipioNascimento; }
   public void setMunicipioNascimento(String municipioNascimento) { this.municipioNascimento = municipioNascimento; }
+  public String getEndereco() { return endereco; }
+  public void setEndereco(String endereco) { this.endereco = endereco; }
 }

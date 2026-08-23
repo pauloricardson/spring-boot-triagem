@@ -59,29 +59,23 @@ const abas = {
   },
 }
 
-// Opções de ordenação da lista. A ordenação por risco usa a pontuação da
-// triagem; empates desempatam pela data (mais recentes primeiro).
-const opcoesOrdenacao = {
-  recentes: {
-    label: 'Mais recentes primeiro',
-    comparar: (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  },
-  antigos: {
-    label: 'Mais antigos primeiro',
-    comparar: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-  },
-  graves: {
-    label: 'Risco: mais graves primeiro',
-    comparar: (a, b) =>
-      (b.pontuacaoTriagem || 0) - (a.pontuacaoTriagem || 0) ||
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  },
-  leves: {
-    label: 'Risco: menos graves primeiro',
-    comparar: (a, b) =>
-      (a.pontuacaoTriagem || 0) - (b.pontuacaoTriagem || 0) ||
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  },
+// Gravidade do encaminhamento conforme os níveis configurados na
+// classificação de risco: 0 = nível mais grave (maior pontuação mínima).
+function gravidadeRisco(encaminhamento, regras) {
+  const regra = classificarRisco(encaminhamento.pontuacaoTriagem || 0, regras)
+  const ordenadas = [...(regras?.length ? regras : regrasPadrao)].sort(
+    (a, b) => b.minimo - a.minimo
+  )
+  const indice = ordenadas.findIndex((r) => r.nivel === regra?.nivel)
+  return indice === -1 ? ordenadas.length : indice
+}
+
+// Comparadores da ordenação. O risco é a prioridade principal (ordem de
+// gravidade dos níveis da classificação); o tempo desempata dentro do
+// mesmo nível de risco ou ordena sozinho quando não há prioridade de risco.
+const compararTempo = {
+  recentes: (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  antigos: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
 }
 
 function formatarData(valor) {
@@ -94,9 +88,11 @@ export default function EncaminhamentosPage() {
   const [regrasClassificacao, setRegrasClassificacao] = useState([])
   const [erro, setErro] = useState('')
   const [guia, setGuia] = useState(null)
-  const [ordenacao, setOrdenacao] = useState('recentes')
+  const [ordenacaoRisco, setOrdenacaoRisco] = useState('')
+  const [ordenacaoTempo, setOrdenacaoTempo] = useState('recentes')
   const [mostrarFiltros, setMostrarFiltros] = useState(false)
   const [especialidades, setEspecialidades] = useState([])
+  const [unidades, setUnidades] = useState([])
   // Movimentação de guias: modal aberto com a guia selecionada, etapa atual
   // (menu, agendamento ou cancelamento) e data/hora digitada pelo gestor
   const [movimentando, setMovimentando] = useState(null)
@@ -108,6 +104,7 @@ export default function EncaminhamentosPage() {
   const [filtros, setFiltros] = useState({
     especialidade: '',
     risco: '',
+    unidade: '',
     inicio: '',
     fim: '',
   })
@@ -125,6 +122,9 @@ export default function EncaminhamentosPage() {
     api('/especialidades')
       .then(setEspecialidades)
       .catch(() => {})
+    api('/unidades')
+      .then(setUnidades)
+      .catch(() => {})
   }, [])
 
   const regrasAtivas = regrasClassificacao.length ? regrasClassificacao : regrasPadrao
@@ -140,6 +140,9 @@ export default function EncaminhamentosPage() {
     if (filtros.especialidade) {
       const espId = String(e.especialidade?._id || e.especialidade || '')
       if (espId !== filtros.especialidade) return false
+    }
+    if (filtros.unidade && e.unidadeSaude !== filtros.unidade) {
+      return false
     }
     if (filtros.risco) {
       const risco = classificarRisco(e.pontuacaoTriagem || 0, regrasAtivas)
@@ -158,7 +161,16 @@ export default function EncaminhamentosPage() {
   }
 
   const lista = [...encaminhamentos.filter((e) => aba.filtro(e) && passarFiltros(e))].sort(
-    opcoesOrdenacao[ordenacao].comparar
+    (a, b) => {
+      if (ordenacaoRisco === 'graves' || ordenacaoRisco === 'leves') {
+        const gravidade =
+          ordenacaoRisco === 'graves'
+            ? gravidadeRisco(a, regrasAtivas) - gravidadeRisco(b, regrasAtivas)
+            : gravidadeRisco(b, regrasAtivas) - gravidadeRisco(a, regrasAtivas)
+        if (gravidade !== 0) return gravidade
+      }
+      return compararTempo[ordenacaoTempo](a, b)
+    }
   )
   const totalEncaminhados = encaminhamentos.filter(
     abas['/gestor/encaminhamentos'].filtro
@@ -260,17 +272,24 @@ export default function EncaminhamentosPage() {
               className="fa-solid fa-arrow-down-wide-short"
               aria-hidden="true"
             ></i>
-            <label htmlFor="ordenacao-lista">Ordenar por</label>
+            <label htmlFor="ordenacao-risco">Ordenar por risco:</label>
             <select
-              id="ordenacao-lista"
-              value={ordenacao}
-              onChange={(e) => setOrdenacao(e.target.value)}
+              id="ordenacao-risco"
+              value={ordenacaoRisco}
+              onChange={(e) => setOrdenacaoRisco(e.target.value)}
             >
-              {Object.entries(opcoesOrdenacao).map(([valor, opcao]) => (
-                <option key={valor} value={valor}>
-                  {opcao.label}
-                </option>
-              ))}
+              <option value="">Sem prioridade de risco</option>
+              <option value="graves">Mais graves primeiro</option>
+              <option value="leves">Menos graves primeiro</option>
+            </select>
+            <label htmlFor="ordenacao-tempo">e por tempo:</label>
+            <select
+              id="ordenacao-tempo"
+              value={ordenacaoTempo}
+              onChange={(e) => setOrdenacaoTempo(e.target.value)}
+            >
+              <option value="recentes">Mais recentes primeiro</option>
+              <option value="antigos">Mais antigos primeiro</option>
             </select>
           </div>
 
@@ -295,14 +314,38 @@ export default function EncaminhamentosPage() {
               <select
                 id="filtro-especialidade"
                 value={filtros.especialidade}
-                onChange={(e) =>
+                onChange={(e) => {
                   setFiltros((f) => ({ ...f, especialidade: e.target.value }))
-                }
+                  // Ao escolher uma especialidade, prioriza a ordem de
+                  // atendimento: risco (mais grave primeiro) e, no mesmo
+                  // nível, mais recente primeiro.
+                  if (e.target.value && !ordenacaoRisco) {
+                    setOrdenacaoRisco('graves')
+                  }
+                }}
               >
                 <option value="">Todas as especialidades</option>
                 {especialidades.map((esp) => (
                   <option key={esp._id} value={esp._id}>
                     {esp.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-unidade">Unidade de saúde</label>
+              <select
+                id="filtro-unidade"
+                value={filtros.unidade}
+                onChange={(e) =>
+                  setFiltros((f) => ({ ...f, unidade: e.target.value }))
+                }
+              >
+                <option value="">Todas as unidades</option>
+                {unidades.map((u) => (
+                  <option key={u._id} value={u.apelido}>
+                    {u.apelido}
                   </option>
                 ))}
               </select>
@@ -357,7 +400,7 @@ export default function EncaminhamentosPage() {
                 type="button"
                 className="btn-limpar-filtros"
                 onClick={() =>
-                  setFiltros({ especialidade: '', risco: '', inicio: '', fim: '' })
+                  setFiltros({ especialidade: '', risco: '', unidade: '', inicio: '', fim: '' })
                 }
               >
                 <i className="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -394,19 +437,21 @@ export default function EncaminhamentosPage() {
                     </td>
                     <td>{formatarData(e.createdAt)}</td>
                     <td className="celula-acoes">
-                      <button
-                        type="button"
-                        className="botao-acao"
-                        title="Movimentar guia (agendar/cancelar)"
-                        onClick={() => {
-                          setMovimentando(e)
-                          setModoMovimento('menu')
-                          setErroAcao('')
-                        }}
-                      >
-                        <i className="fa-solid fa-right-left"></i>{' '}
-                        Movimentação
-                      </button>{' '}
+                      {['pendente', 'encaminhado', 'agendado'].includes(e.status) && (
+                        <button
+                          type="button"
+                          className="botao-acao"
+                          title="Movimentar guia (agendar/cancelar)"
+                          onClick={() => {
+                            setMovimentando(e)
+                            setModoMovimento('menu')
+                            setErroAcao('')
+                          }}
+                        >
+                          <i className="fa-solid fa-right-left"></i>{' '}
+                          Movimentação
+                        </button>
+                      )}{' '}
                       <button
                         type="button"
                         className="botao-acao"

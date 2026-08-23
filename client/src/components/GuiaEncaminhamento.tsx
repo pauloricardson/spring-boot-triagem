@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTema } from '../context/TemaContext'
 import { maskCPF } from '../utils/cpf'
 
@@ -109,6 +109,7 @@ export default function GuiaEncaminhamento({
 }: GuiaProps) {
   const frameRef = useRef(null)
   const { tema: temaGuia } = useTema()
+  const [gerandoPdf, setGerandoPdf] = useState(false)
 
   const enc = encaminhamento
   const idade = calcularIdade(enc.dataNascimento)
@@ -590,6 +591,64 @@ export default function GuiaEncaminhamento({
     }
   }
 
+  // Gera o PDF da guia (A4) e baixa com o nome completo do paciente
+  async function baixarPdf() {
+    const frame = frameRef.current
+    if (!frame) return
+    setGerandoPdf(true)
+    try {
+      const [{ jsPDF }, { default: html2canvas }] = await Promise.all([
+        import('jspdf'),
+        import('html2canvas'),
+      ])
+      const pagina = frame.contentDocument?.querySelector('.page')
+      if (!pagina) throw new Error('Guia não renderizada.')
+      const canvas = await html2canvas(pagina as HTMLElement, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+      })
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+      const largura = 210
+      const altura = (canvas.height / canvas.width) * largura
+      pdf.addImage(
+        canvas.toDataURL('image/jpeg', 0.95),
+        'JPEG',
+        0,
+        0,
+        largura,
+        Math.min(altura, 297)
+      )
+      const nomeArquivo = `${(enc.paciente || 'paciente')
+        .trim()
+        .replace(/\s+/g, ' ')}.pdf`
+      pdf.save(nomeArquivo)
+    } catch {
+      alert('Não foi possível gerar o PDF. Use a opção "Imprimir Guia".')
+    } finally {
+      setGerandoPdf(false)
+    }
+  }
+
+  const resumo = [
+    { rotulo: 'Paciente', valor: enc.paciente },
+    { rotulo: 'CPF', valor: maskCPF(enc.cpf || '') },
+    { rotulo: 'Sexo / Idade', valor: `${sexo} — ${idade}` },
+    { rotulo: 'Data de nascimento', valor: dtNasc },
+    { rotulo: 'Telefone', valor: formatarTelefone(enc.telefone) },
+    { rotulo: 'Nome da mãe', valor: enc.nomeMae },
+    { rotulo: 'Especialidade', valor: especialidade },
+    { rotulo: 'Classificação de risco', valor: risco.titulo, destaque: true },
+    { rotulo: 'Hipótese / Diagnóstico (CID10)', valor: hipotese },
+    { rotulo: 'Motivo do encaminhamento', valor: motivo },
+    { rotulo: 'Unidade de saúde solicitante', valor: nomeUnidade },
+    { rotulo: 'Profissional solicitante', valor: nomeDentista },
+    { rotulo: 'Data de emissão', valor: dataCriacao },
+    {
+      rotulo: 'Código de validação',
+      valor: codigoVerificador,
+    },
+  ]
+
   return (
     <div>
       {/* Mensagem de sucesso em verde, seguindo o padrão do site */}
@@ -598,32 +657,83 @@ export default function GuiaEncaminhamento({
         <span>{mensagemSucesso || 'Encaminhamento registrado com sucesso!'}</span>
       </div>
 
-      {/* Ações: botões alinhados seguindo o padrão form-botoes */}
+      {/* Resumo das informações + guia em miniatura no canto superior direito */}
+      <div className="guia-conclusao">
+        <div className="card guia-resumo">
+          <h3>
+            <i className="fa-solid fa-clipboard-list"></i> Resumo do
+            encaminhamento
+          </h3>
+          <div className="guia-resumo-grid">
+            {resumo.map((item) => (
+              <div className="guia-resumo-item" key={item.rotulo}>
+                <span className="guia-resumo-rotulo">{item.rotulo}</span>
+                <span
+                  className={`guia-resumo-valor ${item.destaque ? 'destaque' : ''}`}
+                >
+                  {item.valor || '—'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Miniatura da guia: iframe em escala reduzida */}
+        <div className="guia-miniatura">
+          <div className="guia-miniatura-area">
+            <iframe
+              ref={frameRef}
+              title="Guia de Encaminhamento"
+              style={{
+                width: '794px',
+                height: '1123px',
+                border: 'none',
+                transform: 'scale(0.32)',
+                transformOrigin: 'top left',
+                pointerEvents: 'none',
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="btn-link"
+            onClick={imprimir}
+            title="Ampliar para impressão"
+          >
+            <i className="fa-solid fa-magnifying-glass"></i>
+            <span>Visualizar guia em tamanho real</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Ações: voltar, imprimir e baixar PDF */}
       <div className="form-botoes">
         <button type="button" className="btn-secundario" onClick={onClose}>
           <i className="fa-solid fa-arrow-left"></i>
           <span>{textoVoltar || 'Voltar para a lista'}</span>
         </button>
-        <button type="button" className="btn-consultar" onClick={imprimir} style={{ width: 'auto', padding: '10px 24px' }}>
+        <button
+          type="button"
+          className="btn-consultar"
+          onClick={imprimir}
+          style={{ width: 'auto', padding: '10px 24px' }}
+        >
           <i className="fa-solid fa-print"></i>
           <span>Imprimir Guia</span>
         </button>
+        <button
+          type="button"
+          className="btn-consultar"
+          onClick={baixarPdf}
+          disabled={gerandoPdf}
+          style={{ width: 'auto', padding: '10px 24px' }}
+        >
+          <i
+            className={`fa-solid ${gerandoPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`}
+          ></i>
+          <span>{gerandoPdf ? 'Gerando PDF...' : 'Baixar PDF'}</span>
+        </button>
       </div>
-
-      {/* Pré-visualização da guia dentro de um card estilizado */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <iframe
-          ref={frameRef}
-          title="Guia de Encaminhamento"
-          style={{
-            width: '100%',
-            height: '800px',
-            border: 'none',
-            display: 'block',
-          }}
-        />
-      </div>
-
     </div>
   )
 }

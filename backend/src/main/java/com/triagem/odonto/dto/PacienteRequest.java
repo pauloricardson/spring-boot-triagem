@@ -10,7 +10,8 @@ public record PacienteRequest(
     LocalDate dataNascimento,
     String telefone,
     String nomeMae,
-    String municipioNascimento) {
+    String municipioNascimento,
+    String endereco) {
 
   public boolean campoFaltando() {
     return vazio(nome) || vazio(cpf) || vazio(sexo) || dataNascimento == null

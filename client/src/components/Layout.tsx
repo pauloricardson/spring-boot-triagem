@@ -62,7 +62,7 @@ function AbasDentista() {
     {
       to: '/dentista/pacientes',
       icone: 'fa-user-group',
-      rotulo: 'Consultar Paciênte',
+      rotulo: 'Consulta Cidadão',
     },
     { to: '/dentista/sistema', icone: 'fa-gear', rotulo: 'Sistema' },
   ]

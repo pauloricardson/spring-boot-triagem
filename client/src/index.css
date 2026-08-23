@@ -1945,6 +1945,86 @@ footer {
   text-decoration: underline;
 }
 
+/* Tela de conclusão do encaminhamento: resumo + guia em miniatura */
+.guia-conclusao {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.guia-resumo { flex: 1; min-width: 0; }
+
+.guia-resumo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.guia-resumo-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.guia-resumo-rotulo {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.guia-resumo-valor {
+  font-size: 13.5px;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.guia-resumo-valor.destaque {
+  font-weight: 800;
+  color: var(--gov-red, #dc2626);
+}
+
+/* Linha clicável da tabela: destaca o registro sob o cursor */
+.tabela tbody tr {
+  cursor: default;
+}
+
+.tabela tbody tr:hover td {
+  background-color: #e0ecfb;
+}
+
+/* Miniatura da guia no canto superior direito */
+.guia-miniatura {
+  width: 264px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.guia-miniatura-area {
+  width: 254px;
+  height: 359px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  background-color: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .guia-conclusao { flex-direction: column; }
+  .guia-miniatura { width: 100%; align-items: flex-start; }
+}
+
 /* Upload de imagem */
 .upload-box {
   border: 2px dashed var(--gov-gray-20);
