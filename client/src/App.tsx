@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth, rotaInicial } from './context/AuthContext'
 import { TemaProvider } from './context/TemaContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
@@ -25,8 +25,6 @@ import NovoEncaminhamentoPage from './pages/dentista/NovoEncaminhamentoPage'
 import ConsultaPacientePage from './pages/dentista/ConsultaPacientePage'
 import { navSistemaDentista } from './pages/dentista/nav'
 import AdminConfiguracoesPage from './pages/admin/ConfiguracoesPage'
-import { aplicarTema, type Tema } from './utils/tema'
-import { api } from './services/api'
 import { navSistema } from './pages/gestor/nav'
 
 const navAdmin = [
@@ -39,6 +37,21 @@ const navAdmin = [
   { to: '/admin/conta', icone: 'fa-user-gear', rotulo: 'Alterar senha/e-mail' },
 ]
 
+// Página inicial ("/"): usuário já logado cai direto no próprio painel,
+// com um aviso verde exibido lá; sem sessão, mostra a página pública
+function RotaInicial() {
+  const { user } = useAuth()
+  if (user) {
+    sessionStorage.setItem('avisoLogado', '1')
+    return <Navigate to={rotaInicial(user.role)} replace />
+  }
+  return (
+    <Layout>
+      <HomePage />
+    </Layout>
+  )
+}
+
 function App() {
   return (
     <TemaProvider>
@@ -47,11 +60,7 @@ function App() {
         <Routes>
           <Route
             path="/"
-            element={
-              <Layout>
-                <HomePage />
-              </Layout>
-            }
+            element={<RotaInicial />}
           />
           <Route
             path="/login"

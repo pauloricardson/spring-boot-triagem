@@ -17,13 +17,13 @@ import org.springframework.stereotype.Service;
  * Emissão e verificação de tokens JWT assinados com HMAC (HS256).
  *
  * Cada token carrega: subject (id do usuário), jti (identificador único, usado
- * para invalidá-lo no logout), emissão, expiração (8h) e o "cred" — instante da
+ * para invalidá-lo no logout), emissão, expiração (4h) e o "cred" — instante da
  * última troca de senha no momento da emissão. Tokens emitidos antes de uma
  * troca de senha são rejeitados, o que invalida sessões antigas.
  */
 @Service
 public class JwtService {
-  private static final long VALIDADE_HORAS = 8;
+  private static final long VALIDADE_HORAS = 4;
 
   private final byte[] secret;
 

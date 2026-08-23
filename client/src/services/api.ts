@@ -23,6 +23,16 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
 
   const res = await fetch(`/api${path}`, { ...options, headers, body })
 
+  // Sessão inválida/expirada (401): limpa a sessão inteira e volta ao
+  // login — sem isso o cabeçalho continuaria mostrando o usuário antigo
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    if (window.location.pathname !== '/login') {
+      window.location.assign('/login')
+    }
+  }
+
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     throw new Error((data as { erro?: string }).erro || 'Erro na comunicação com o servidor.')

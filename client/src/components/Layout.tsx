@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTema } from '../context/TemaContext'
@@ -96,6 +97,43 @@ const rotuloPapel = {
   dentista: 'Dentista/Especialista',
 }
 
+// Aviso verde "Você já está logado": exibido no painel quando o usuário
+// logado entra pela página inicial (a raiz redireciona e deixa o aviso
+// pendente no sessionStorage); some sozinho após alguns segundos
+function AvisoLogado() {
+  const [visivel, setVisivel] = useState(false)
+
+  // Exibe o aviso uma única vez, quando chega pelo redirecionamento da
+  // página inicial (efeito separado do cronômetro para não "perder" o
+  // agendamento em remontagens/StrictMode)
+  useEffect(() => {
+    if (sessionStorage.getItem('avisoLogado') !== '1') return
+    sessionStorage.removeItem('avisoLogado')
+    setVisivel(true)
+  }, [])
+
+  // Sempre que fica visível, some sozinho após 3 segundos
+  useEffect(() => {
+    if (!visivel) return
+    const tempo = setTimeout(() => setVisivel(false), 3000)
+    return () => clearTimeout(tempo)
+  }, [visivel])
+
+  if (!visivel) return null
+  return (
+    <div className="toast-logado" role="status">
+      <i className="fa-solid fa-circle-check"></i>
+      <div>
+        <strong>Você já está logado no sistema</strong>
+        <span>Bem-vindo(a) de volta ao seu painel.</span>
+      </div>
+      <button type="button" aria-label="Fechar aviso" onClick={() => setVisivel(false)}>
+        <i className="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  )
+}
+
 export default function Layout({ children }) {
   const { user, sair } = useAuth()
   const navigate = useNavigate()
@@ -114,6 +152,7 @@ export default function Layout({ children }) {
 
   return (
     <>
+      <AvisoLogado />
       <div className="gov-bar">
         <div className="container gov-bar-content">
           <div className="gov-bar-left">MUNICÍPIO DE IGUATU / CE</div>

@@ -72,7 +72,7 @@ export default function NovoEncaminhamentoPage() {
         )
         .catch(() => setErro('Não foi possível carregar as perguntas de triagem.'))
     }
-  }, [etapa])
+  }, [etapa, perguntas.length])
 
   function atualizarCampo(campo, valor) {
     setForm((atual) => ({ ...atual, [campo]: valor }))

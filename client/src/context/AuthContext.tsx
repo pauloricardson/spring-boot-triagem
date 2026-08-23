@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api } from '../services/api'
 import type { Papel, Sessao, Usuario } from '../types'
 
@@ -94,6 +94,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     sessionStorage.removeItem(CHAVE_MODO_ADMIN)
     setModoAdminValido(false)
   }
+
+  // Vigília de sessão: o token vale no máximo 4h (mesmo limite do backend).
+  // Verificado periodicamente e a qualquer interação do usuário — sessão
+  // vencida é deslogada e enviada para a tela de login.
+  useEffect(() => {
+    if (!user) return
+
+    const sessaoVencida = () => {
+      const token = localStorage.getItem('token')
+      if (!token) return false
+      try {
+        const payload = JSON.parse(
+          atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
+        )
+        return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()
+      } catch {
+        return false
+      }
+    }
+
+    const verificar = () => {
+      if (sessaoVencida()) {
+        sair()
+        window.location.assign('/login')
+      }
+    }
+
+    const intervalo = window.setInterval(verificar, 20_000)
+    window.addEventListener('click', verificar)
+    window.addEventListener('keydown', verificar)
+    document.addEventListener('visibilitychange', verificar)
+    verificar()
+    return () => {
+      window.clearInterval(intervalo)
+      window.removeEventListener('click', verificar)
+      window.removeEventListener('keydown', verificar)
+      document.removeEventListener('visibilitychange', verificar)
+    }
+  }, [user])
 
   return (
     <AuthContext.Provider
