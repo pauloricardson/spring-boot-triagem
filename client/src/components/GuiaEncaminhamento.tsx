@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import QRCode from 'qrcode'
 import { useTema } from '../context/TemaContext'
 import { maskCPF } from '../utils/cpf'
 
@@ -191,6 +192,26 @@ export default function GuiaEncaminhamento({
   // Chave de validação da guia e URL pública do sistema de conferência
   const codigoVerificador = enc.codigoVerificador || ''
   const urlValidacao = `${window.location.origin}/validar-documento`
+  // Endereço público fixo: o QR impresso deve funcionar fora da rede local
+  const urlPublica = 'https://triagem-odonto.sytes.net/validar-documento'
+  const urlQr = `${urlPublica}?codigo=${codigoVerificador}`
+
+  // QR de validação: ao escanear, abre a conferência da guia já com a chave,
+  // sem digitação. Gerado como data URL para renderizar igual na impressão
+  // e no PDF (html2canvas).
+  const [qrValidacao, setQrValidacao] = useState('')
+  useEffect(() => {
+    if (!codigoVerificador) return
+    let ativo = true
+    QRCode.toDataURL(urlQr, { margin: 1, width: 180, errorCorrectionLevel: 'M' })
+      .then((url) => {
+        if (ativo) setQrValidacao(url)
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [urlQr])
 
   // Especialidade da guia: prioriza a descrição congelada na emissão; guias
   // antigas sem esse dado caem no texto montado no formulário ou no nome
@@ -648,6 +669,7 @@ export default function GuiaEncaminhamento({
   </div>
 
   <aside class="lateral">
+    ${qrValidacao ? `<img src="${qrValidacao}" alt="QR de validação da guia" style="width:15mm;height:15mm;">` : ''}
     <div class="side-text">VALIDAÇÃO: ${urlValidacao}</div>
     <div class="side-text side-code">CÓDIGO: ${codigoVerificador}</div>
   </aside>

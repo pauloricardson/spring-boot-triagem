@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../services/api'
 
+const ERRO_QR = 'O QR code escaneado não corresponde a nenhum documento válido.'
+
 export default function ValidarDocumentoPage() {
+  const [parametros] = useSearchParams()
   const [codigo, setCodigo] = useState('')
   const [buscando, setBuscando] = useState(false)
   const [erro, setErro] = useState('')
@@ -16,14 +19,17 @@ export default function ValidarDocumentoPage() {
     setGuia(null)
   }
 
-  async function validar(e) {
-    e.preventDefault()
+  async function validarCodigo(valor, viaQr = false) {
     setErro('')
     setGuia(null)
 
-    const limpo = codigo.replace(/-/g, '')
+    const limpo = valor.replace(/-/g, '')
     if (limpo.length !== 16) {
-      setErro('Digite o código completo: 16 caracteres no formato XXXX-XXXX-XXXX-XXXX.')
+      setErro(
+        viaQr
+          ? ERRO_QR
+          : 'Digite o código completo: 16 caracteres no formato XXXX-XXXX-XXXX-XXXX.'
+      )
       return
     }
 
@@ -32,11 +38,27 @@ export default function ValidarDocumentoPage() {
       const resposta = await api(`/validacao/${limpo}`)
       setGuia(resposta.guia)
     } catch (err) {
-      setErro(err.message)
+      setErro(viaQr ? ERRO_QR : err.message)
     } finally {
       setBuscando(false)
     }
   }
+
+  function validar(e) {
+    e.preventDefault()
+    validarCodigo(codigo)
+  }
+
+  // QR code da guia: a URL do escaneamento traz o código verificador e cai
+  // direto na validação, sem digitação
+  useEffect(() => {
+    const daUrl = parametros.get('codigo')
+    if (!daUrl) return
+    const limpo = daUrl.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 16)
+    setCodigo(limpo.replace(/(.{4})(?=.)/g, '$1-'))
+    validarCodigo(limpo, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="login-center">
@@ -53,8 +75,8 @@ export default function ValidarDocumentoPage() {
           <div className="notice-badge">
             <i className="fa-solid fa-circle-info"></i>
             <span>
-              Digite o código verificador impresso na lateral da guia para
-              conferir sua validade e dados.
+              Escaneie o QR code impresso na lateral da guia ou digite o
+              código verificador para conferir sua validade e dados.
             </span>
           </div>
 
