@@ -140,6 +140,18 @@ public class Encaminhamento extends BaseEntity {
   @Column(name = "data_agendamento")
   private LocalDateTime dataAgendamento;
 
+  /** Identificador externo do agendamento informado pela regulação (opcional, livre). */
+  @Column(name = "id_agendamento", columnDefinition = "TEXT")
+  private String idAgendamento;
+
+  /** Local da consulta informado pela regulação no agendamento (opcional, livre). */
+  @Column(name = "local_agendamento", columnDefinition = "TEXT")
+  private String localAgendamento;
+
+  /** Observações do agendamento anotadas pela regulação (opcional, livre). */
+  @Column(name = "observacoes_agendamento", columnDefinition = "TEXT")
+  private String observacoesAgendamento;
+
   public String getPaciente() { return paciente; }
   public void setPaciente(String paciente) { this.paciente = paciente; }
   public String getPacienteId() { return pacienteId; }
@@ -202,4 +214,10 @@ public class Encaminhamento extends BaseEntity {
   public void setStatus(String status) { this.status = status; }
   public LocalDateTime getDataAgendamento() { return dataAgendamento; }
   public void setDataAgendamento(LocalDateTime dataAgendamento) { this.dataAgendamento = dataAgendamento; }
+  public String getIdAgendamento() { return idAgendamento; }
+  public void setIdAgendamento(String idAgendamento) { this.idAgendamento = idAgendamento; }
+  public String getLocalAgendamento() { return localAgendamento; }
+  public void setLocalAgendamento(String localAgendamento) { this.localAgendamento = localAgendamento; }
+  public String getObservacoesAgendamento() { return observacoesAgendamento; }
+  public void setObservacoesAgendamento(String observacoesAgendamento) { this.observacoesAgendamento = observacoesAgendamento; }
 }

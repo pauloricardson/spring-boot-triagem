@@ -152,7 +152,6 @@ export default function GuiaEncaminhamento({
 }: GuiaProps) {
   const frameRef = useRef(null)
   const { tema: temaGuia } = useTema()
-  const [gerandoPdf, setGerandoPdf] = useState(false)
   // Rótulo do último campo copiado no resumo (feedback do ícone de copiar)
   const [copiado, setCopiado] = useState('')
 
@@ -189,16 +188,30 @@ export default function GuiaEncaminhamento({
   const enderecoUnidade = enc.unidadeEndereco || unidade?.endereco || ''
   const cnes = enc.unidadeCnes || unidade?.cnes || ''
   const dataCriacao = formatarData(enc.createdAt)
-  // Chave de validação da guia e URL pública do sistema de conferência
+  // Chave de validação da guia e URL pública do sistema de conferência.
+  // A URL principal vem das Configurações Gerais (admin): o sistema pode ser
+  // implantado em outros domínios. Sem valor configurado, usa a origem atual.
   const codigoVerificador = enc.codigoVerificador || ''
-  const urlValidacao = `${window.location.origin}/validar-documento`
-  // Endereço público fixo: o QR impresso deve funcionar fora da rede local
-  const urlPublica = 'https://triagem-odonto.sytes.net/validar-documento'
-  const urlQr = `${urlPublica}?codigo=${codigoVerificador}`
+  const origemPublica = (temaGuia?.urlPrincipal || window.location.origin).replace(/\/+$/, '')
+  const urlValidacao = `${origemPublica}/validar-documento`
+  const urlQr = `${urlValidacao}?codigo=${codigoVerificador}`
+
+  // Agendamento registrado pela regulação: exibido no fim da faixa lateral
+  const agendado = enc.status === 'agendado' && enc.dataAgendamento
+  const escapar = (t: string) =>
+    (t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  let dataAgendada = ''
+  let horarioAgendado = ''
+  if (agendado) {
+    const [d, h] = String(enc.dataAgendamento).split('T')
+    const [y, m, dia] = d.split('-')
+    dataAgendada = `${dia}/${m}/${y}`
+    horarioAgendado = (h || '').slice(0, 5)
+  }
 
   // QR de validação: ao escanear, abre a conferência da guia já com a chave,
-  // sem digitação. Gerado como data URL para renderizar igual na impressão
-  // e no PDF (html2canvas).
+  // sem digitação. Gerado como data URL para renderizar igual na exibição
+  // e na impressão.
   const [qrValidacao, setQrValidacao] = useState('')
   useEffect(() => {
     if (!codigoVerificador) return
@@ -243,7 +256,7 @@ export default function GuiaEncaminhamento({
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Guia de Encaminhamento</title>
+<title>Guia de Encaminhamento - ${(enc.paciente || 'paciente').trim().replace(/\s+/g, ' ')}</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   @page { size: A4; margin: 8mm; }
@@ -269,15 +282,30 @@ export default function GuiaEncaminhamento({
     display: flex;
     flex-direction: column;
   }
-  /* Faixa lateral de validação: URL do sistema e chave única da guia */
+  /* Faixa lateral: validação (QR + chave) no topo e agendamento no fim da folha */
   .lateral {
     width: 18mm;
     border-left: 1px solid #222;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    padding: 4mm 0;
+  }
+  .lateral-topo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     gap: 6mm;
+  }
+  /* Linhas do agendamento: texto vertical lido de baixo para cima, então as
+     linhas correm da esquerda para a direita, lado a lado, alinhadas pela
+     base (o texto "começa" no fim da folha) */
+  .lateral-agendamento {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 0.6mm;
   }
   .lateral .side-text {
     writing-mode: vertical-rl;
@@ -669,9 +697,19 @@ export default function GuiaEncaminhamento({
   </div>
 
   <aside class="lateral">
-    ${qrValidacao ? `<img src="${qrValidacao}" alt="QR de validação da guia" style="width:15mm;height:15mm;">` : ''}
-    <div class="side-text">VALIDAÇÃO: ${urlValidacao}</div>
-    <div class="side-text side-code">CÓDIGO: ${codigoVerificador}</div>
+    <div class="lateral-topo">
+      ${qrValidacao ? `<img src="${qrValidacao}" alt="QR de validação da guia" style="width:15mm;height:15mm;">` : ''}
+      <div class="side-text">VALIDAÇÃO: ${urlValidacao}</div>
+      <div class="side-text side-code">CÓDIGO: ${codigoVerificador}</div>
+    </div>
+    ${agendado ? `
+    <div class="lateral-agendamento">
+      <div class="side-text side-code">INFORMAÇÕES DE AGENDAMENTO:</div>
+      <div class="side-text">DATA E HORA: ${dataAgendada} - ${horarioAgendado}</div>
+      ${enc.localAgendamento ? `<div class="side-text">LOCAL: ${escapar(enc.localAgendamento)}</div>` : ''}
+      ${enc.idAgendamento ? `<div class="side-text">ID DO AGENDAMENTO: ${escapar(enc.idAgendamento)}</div>` : ''}
+      ${enc.observacoesAgendamento ? `<div class="side-text">OBSERVAÇÕES: ${escapar(enc.observacoesAgendamento)}</div>` : ''}
+    </div>` : ''}
   </aside>
 
 </main>
@@ -691,6 +729,11 @@ export default function GuiaEncaminhamento({
     const frame = frameRef.current
     if (!frame) return
     try {
+      // O navegador usa o título do documento como nome sugerido do arquivo
+      // ao salvar em PDF
+      frame.contentDocument.title = `Guia de Encaminhamento - ${(enc.paciente || 'paciente')
+        .trim()
+        .replace(/\s+/g, ' ')}`
       frame.contentWindow.focus()
       frame.contentWindow.print()
     } catch {
@@ -702,93 +745,6 @@ export default function GuiaEncaminhamento({
         win.focus()
         win.print()
       }
-    }
-  }
-
-  // Gera o PDF da guia (A4) e baixa com o nome completo do paciente
-  async function baixarPdf() {
-    const frame = frameRef.current
-    if (!frame) return
-    setGerandoPdf(true)
-    try {
-      const [{ jsPDF }, { default: html2canvas }] = await Promise.all([
-        import('jspdf'),
-        import('html2canvas'),
-      ])
-      const pagina = frame.contentDocument?.querySelector('.page')
-      if (!pagina) throw new Error('Guia não renderizada.')
-
-      // html2canvas não renderiza writing-mode vertical nem transform rotate
-      // da faixa lateral. Contorno: o texto é desenhado num canvas já
-      // rotacionado -90° (linha única, lendo de baixo para cima), vira <img>
-      // substituindo o texto no próprio iframe (imagens recém-criadas no
-      // clone não são decodificadas a tempo) e o original é restaurado
-      // depois da captura.
-      const textoVertical = (texto: string, fontePx: number, negrito: boolean, espaco: number) => {
-        const fonte = `${negrito ? '700 ' : ''}${fontePx}px Arial, Helvetica, sans-serif`
-        const medio = document.createElement('canvas').getContext('2d')!
-        medio.font = fonte
-        const larguraTexto =
-          [...texto].reduce((s, ch) => s + medio.measureText(ch).width, 0) + espaco * texto.length
-        const alturaImg = Math.ceil(fontePx * 2)
-        const larguraImg = Math.ceil(larguraTexto) + 10
-        const c = document.createElement('canvas')
-        c.width = alturaImg
-        c.height = larguraImg
-        const ctx = c.getContext('2d')!
-        ctx.font = fonte
-        ctx.fillStyle = '#111'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        // rotaciona o contexto: o texto sai em linha única, de baixo para cima
-        ctx.translate(alturaImg / 2, larguraImg / 2)
-        ctx.rotate(-Math.PI / 2)
-        ctx.fillText(texto, 0, 0)
-        return c.toDataURL('image/png')
-      }
-
-      const docGuia = frame.contentDocument as Document
-      const substituidos: Array<{ original: Element; img: HTMLImageElement }> = []
-      for (const el of Array.from(docGuia.querySelectorAll<HTMLElement>('.side-text'))) {
-        const codigo = el.classList.contains('side-code')
-        const img = docGuia.createElement('img')
-        img.src = textoVertical(el.textContent || '', codigo ? 8.5 : 7, codigo, codigo ? 1 : 0.4)
-        img.alt = el.textContent || ''
-        img.style.maxHeight = '260px'
-        img.style.maxWidth = '56px'
-        img.style.objectFit = 'contain'
-        el.replaceWith(img)
-        substituidos.push({ original: el, img })
-      }
-      // garante que as imagens estejam decodificadas antes da captura
-      await Promise.all(substituidos.map(({ img }) => img.decode().catch(() => {})))
-
-      const canvas = await html2canvas(pagina as HTMLElement, {
-        scale: 2,
-        backgroundColor: '#ffffff',
-      }).finally(() => {
-        // restaura o texto vertical original na guia exibida
-        for (const { original, img } of substituidos) img.replaceWith(original)
-      })
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-      const largura = 210
-      const altura = (canvas.height / canvas.width) * largura
-      pdf.addImage(
-        canvas.toDataURL('image/jpeg', 0.95),
-        'JPEG',
-        0,
-        0,
-        largura,
-        Math.min(altura, 297)
-      )
-      const nomeArquivo = `${(enc.paciente || 'paciente')
-        .trim()
-        .replace(/\s+/g, ' ')}.pdf`
-      pdf.save(nomeArquivo)
-    } catch {
-      alert('Não foi possível gerar o PDF. Use a opção "Imprimir Guia".')
-    } finally {
-      setGerandoPdf(false)
     }
   }
 
@@ -912,7 +868,7 @@ export default function GuiaEncaminhamento({
             <span>Visualizar guia em tamanho real</span>
           </button>
 
-          {/* Impressão e download ficam junto da miniatura da guia */}
+          {/* Impressão/salvamento (via diálogo do navegador) junto da miniatura */}
           <div className="form-botoes" style={{ flexDirection: 'column', gap: 10, width: '100%' }}>
             <button
               type="button"
@@ -921,19 +877,7 @@ export default function GuiaEncaminhamento({
               style={{ width: '100%', padding: '10px 24px' }}
             >
               <i className="fa-solid fa-print"></i>
-              <span>Imprimir Guia</span>
-            </button>
-            <button
-              type="button"
-              className="btn-consultar"
-              onClick={baixarPdf}
-              disabled={gerandoPdf}
-              style={{ width: '100%', padding: '10px 24px' }}
-            >
-              <i
-                className={`fa-solid ${gerandoPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`}
-              ></i>
-              <span>{gerandoPdf ? 'Gerando PDF...' : 'Baixar PDF'}</span>
+              <span>Imprimir/Salvar Guia</span>
             </button>
           </div>
         </div>

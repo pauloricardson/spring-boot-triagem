@@ -56,6 +56,7 @@ public class EncaminhamentoController {
   @PatchMapping("/{id}/status")
   public Encaminhamento atualizarStatus(@PathVariable String id, @RequestBody Map<String, String> corpo,
       @AuthenticationPrincipal Usuario gestor) {
-    return encaminhamentoService.atualizarStatus(id, corpo.get("status"), corpo.get("dataAgendamento"), gestor);
+    return encaminhamentoService.atualizarStatus(id, corpo.get("status"), corpo.get("dataAgendamento"),
+        corpo.get("idAgendamento"), corpo.get("localAgendamento"), corpo.get("observacoesAgendamento"), gestor);
   }
 }

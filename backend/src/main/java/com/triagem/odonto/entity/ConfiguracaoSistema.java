@@ -76,6 +76,13 @@ public class ConfiguracaoSistema extends BaseEntity {
   @Column(name = "cabecalho_documento", columnDefinition = "TEXT")
   private String cabecalhoDocumento;
 
+  /**
+   * URL principal do portal (ex.: https://triagem-odonto.sytes.net, sem a
+   * última barra). Usada na validação de documentos e em URLs impressas.
+   */
+  @Column(name = "url_principal", length = 255)
+  private String urlPrincipal;
+
   public String getCorPrimariaEscura() { return corPrimariaEscura; }
   public void setCorPrimariaEscura(String corPrimariaEscura) { this.corPrimariaEscura = corPrimariaEscura; }
   public String getCorPrimariaMedia() { return corPrimariaMedia; }
@@ -104,4 +111,6 @@ public class ConfiguracaoSistema extends BaseEntity {
   public void setTituloNavegador(String tituloNavegador) { this.tituloNavegador = tituloNavegador; }
   public String getCabecalhoDocumento() { return cabecalhoDocumento; }
   public void setCabecalhoDocumento(String cabecalhoDocumento) { this.cabecalhoDocumento = cabecalhoDocumento; }
+  public String getUrlPrincipal() { return urlPrincipal; }
+  public void setUrlPrincipal(String urlPrincipal) { this.urlPrincipal = urlPrincipal; }
 }

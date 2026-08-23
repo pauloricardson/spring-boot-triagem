@@ -58,6 +58,17 @@ public class ConfiguracaoService {
     // Cabeçalho dos documentos impressos: cada linha (enter) vira uma linha
     // no canto direito da guia; vazio volta ao padrão
     config.setCabecalhoDocumento(trimOuNulo(novas.getCabecalhoDocumento()));
+    // URL principal do portal: normalizada sem a barra final (vazio = null,
+    // o frontend usa a origem atual como fallback)
+    String url = trimOuNulo(novas.getUrlPrincipal());
+    if (url != null) {
+      url = url.replaceAll("/+$", "");
+      if (!url.matches("^https?://[\\w.-]+(:\\d+)?(/\\S*)?$")) {
+        throw RegraNegocioException.badRequest(
+            "URL principal inválida: informe no formato https://dominio.com.br (sem a última barra).");
+      }
+    }
+    config.setUrlPrincipal(url);
     ConfiguracaoSistema salvo = configuracoes.save(config);
 
     auditoria.sucesso(admin, "ALTEROU_CONFIGURACAO", "CONFIGURACAO", salvo.getId());

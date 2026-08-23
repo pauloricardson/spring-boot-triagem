@@ -228,7 +228,8 @@ public class EncaminhamentoService {
   }
 
   /** Movimentação pela regulação: agendar (com data/hora) ou cancelar. */
-  public Encaminhamento atualizarStatus(String id, String status, String dataAgendamento, Usuario gestor) {
+  public Encaminhamento atualizarStatus(String id, String status, String dataAgendamento,
+      String idAgendamento, String localAgendamento, String observacoesAgendamento, Usuario gestor) {
     if (status == null || !TRANSICOES.containsKey(status)) {
       throw RegraNegocioException.badRequest("Status inválido.");
     }
@@ -254,9 +255,16 @@ public class EncaminhamentoService {
       } catch (DateTimeParseException e) {
         throw RegraNegocioException.badRequest("Data e hora do agendamento inválidas.");
       }
+      // ID, local e observações do agendamento são opcionais e de preenchimento livre
+      enc.setIdAgendamento(trimOuNulo(idAgendamento));
+      enc.setLocalAgendamento(trimOuNulo(localAgendamento));
+      enc.setObservacoesAgendamento(trimOuNulo(observacoesAgendamento));
     } else if ("encaminhado".equals(status)) {
       // Cancelamento do agendamento: volta para a lista de espera sem data marcada
       enc.setDataAgendamento(null);
+      enc.setIdAgendamento(null);
+      enc.setLocalAgendamento(null);
+      enc.setObservacoesAgendamento(null);
     }
 
     enc.setStatus(status);

@@ -117,6 +117,9 @@ export default function EncaminhamentosPage() {
   const [dataAgenda, setDataAgenda] = useState('')
   const [horaAgenda, setHoraAgenda] = useState('')
   const [minutoAgenda, setMinutoAgenda] = useState('')
+  const [idAgendamento, setIdAgendamento] = useState('')
+  const [localAgenda, setLocalAgenda] = useState('')
+  const [observacoesAgenda, setObservacoesAgenda] = useState('')
   const [erroAcao, setErroAcao] = useState('')
   const [filtros, setFiltros] = useState({
     especialidade: '',
@@ -226,9 +229,12 @@ export default function EncaminhamentosPage() {
           e._id === id
             ? {
                 ...e,
-                status: atualizada.status,
-                dataAgendamento: atualizada.dataAgendamento,
-              }
+              status: atualizada.status,
+              dataAgendamento: atualizada.dataAgendamento,
+              idAgendamento: atualizada.idAgendamento,
+              localAgendamento: atualizada.localAgendamento,
+              observacoesAgendamento: atualizada.observacoesAgendamento,
+            }
             : e
         )
       )
@@ -236,7 +242,14 @@ export default function EncaminhamentosPage() {
       // status exibido em sincronia
       setGuia((g) =>
         g && g._id === id
-          ? { ...g, status: atualizada.status, dataAgendamento: atualizada.dataAgendamento }
+          ? {
+              ...g,
+              status: atualizada.status,
+              dataAgendamento: atualizada.dataAgendamento,
+              idAgendamento: atualizada.idAgendamento,
+              localAgendamento: atualizada.localAgendamento,
+              observacoesAgendamento: atualizada.observacoesAgendamento,
+            }
           : g
       )
       fecharAcoes()
@@ -256,7 +269,13 @@ export default function EncaminhamentosPage() {
       setErroAcao('Não é possível agendar em data/horário anterior ao atual.')
       return
     }
-    moverGuia(id, { status: 'agendado', dataAgendamento: `${dataAgenda}T${horario}` })
+    moverGuia(id, {
+      status: 'agendado',
+      dataAgendamento: `${dataAgenda}T${horario}`,
+      idAgendamento: idAgendamento.trim(),
+      localAgendamento: localAgenda.trim(),
+      observacoesAgendamento: observacoesAgenda.trim(),
+    })
   }
 
   // Janela de movimentação (agendar/cancelar): compartilhada entre a lista e
@@ -299,6 +318,9 @@ export default function EncaminhamentosPage() {
                         setDataAgenda('')
                         setHoraAgenda('')
                         setMinutoAgenda('')
+                        setIdAgendamento('')
+                        setLocalAgenda('')
+                        setObservacoesAgenda('')
                         setErroAcao('')
                       }}
                     >
@@ -411,6 +433,35 @@ export default function EncaminhamentosPage() {
                       </select>
                     </div>
                   </div>
+                  <div className="form-group">
+                    <label htmlFor="agenda-modal-id">ID do Agendamento</label>
+                    <input
+                      id="agenda-modal-id"
+                      type="text"
+                      style={{ width: '100%' }}
+                      value={idAgendamento}
+                      onChange={(ev) => setIdAgendamento(ev.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="agenda-modal-local">Local</label>
+                    <input
+                      id="agenda-modal-local"
+                      type="text"
+                      style={{ width: '100%' }}
+                      value={localAgenda}
+                      onChange={(ev) => setLocalAgenda(ev.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="agenda-modal-obs">Observações</label>
+                    <textarea
+                      id="agenda-modal-obs"
+                      style={{ width: '100%' }}
+                      value={observacoesAgenda}
+                      onChange={(ev) => setObservacoesAgenda(ev.target.value)}
+                    />
+                  </div>
                   <div className="form-agendar-botoes">
                     <button
                       type="button"
@@ -481,6 +532,16 @@ export default function EncaminhamentosPage() {
             <i className="fa-solid fa-calendar-check"></i>
             <span>
               Consulta agendada para <strong>{formatarDataAgendamento(guia.dataAgendamento)}</strong>.
+              {guia.idAgendamento ? (
+                <>
+                  {' '}ID do agendamento: <strong>{guia.idAgendamento}</strong>.
+                </>
+              ) : null}
+              {guia.observacoesAgendamento ? (
+                <>
+                  {' '}Observações: <strong>{guia.observacoesAgendamento}</strong>.
+                </>
+              ) : null}
             </span>
           </div>
         )}
