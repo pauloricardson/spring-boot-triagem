@@ -25,6 +25,7 @@ function AbasGestor() {
       rotulo: 'Encaminhamentos',
     },
     { to: '/gestor/cadastro', icone: 'fa-clipboard-list', rotulo: 'Cadastro' },
+    { to: '/gestor/relatorios', icone: 'fa-chart-line', rotulo: 'Relatórios' },
     { to: '/gestor/sistema', icone: 'fa-gear', rotulo: 'Sistema' },
   ]
 

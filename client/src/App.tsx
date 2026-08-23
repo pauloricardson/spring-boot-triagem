@@ -16,6 +16,7 @@ import DentistasPage from './pages/gestor/DentistasPage'
 import UnidadesPage from './pages/gestor/UnidadesPage'
 import TriagemPage from './pages/gestor/TriagemPage'
 import EspecialidadesPage from './pages/gestor/EspecialidadesPage'
+import RelatoriosPage from './pages/gestor/RelatoriosPage'
 import ConfiguracoesPage from './pages/gestor/ConfiguracoesPage'
 import ContaPage from './pages/ContaPage'
 import DentistaDashboardPage from './pages/dentista/DentistaDashboardPage'
@@ -206,6 +207,17 @@ function App() {
               <Layout>
                 <ProtectedRoute papeis={['gestor']}>
                   <EspecialidadesPage />
+                </ProtectedRoute>
+              </Layout>
+            }
+          />
+          {/* Aba Relatórios */}
+          <Route
+            path="/gestor/relatorios"
+            element={
+              <Layout>
+                <ProtectedRoute papeis={['gestor']}>
+                  <RelatoriosPage />
                 </ProtectedRoute>
               </Layout>
             }

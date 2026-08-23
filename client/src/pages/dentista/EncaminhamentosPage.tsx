@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Painel } from '../../components/Layout'
 import { api } from '../../services/api'
+import { formatarData as formatarDataLocal } from '../../utils/data'
 
 const rotuloStatus = {
   encaminhado: 'Encaminhado',
@@ -22,8 +23,7 @@ const classeStatus = {
 }
 
 function formatarData(valor) {
-  if (!valor) return '—'
-  return new Date(valor).toLocaleDateString('pt-BR')
+  return formatarDataLocal(valor)
 }
 
 export default function EncaminhamentosPage() {

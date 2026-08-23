@@ -4,6 +4,7 @@ import GuiaEncaminhamento from '../../components/GuiaEncaminhamento'
 import { useAuth } from '../../context/AuthContext'
 import { api } from '../../services/api'
 import { maskCPF, isValidCPF, onlyDigits, cpfFormatado } from '../../utils/cpf'
+import { formatarData as formatarDataLocal } from '../../utils/data'
 
 const rotulosStatus = {
   pendente: 'Pendente',
@@ -14,8 +15,7 @@ const rotulosStatus = {
 }
 
 function formatarData(valor) {
-  if (!valor) return '—'
-  return new Date(`${String(valor).slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR')
+  return formatarDataLocal(valor)
 }
 
 // Todos os campos do cadastro são editáveis, exceto o CPF (fixo)

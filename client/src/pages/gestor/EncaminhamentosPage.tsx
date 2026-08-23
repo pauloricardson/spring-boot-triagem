@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Painel } from '../../components/Layout'
 import { api } from '../../services/api'
+import { formatarData as formatarDataLocal, hojeLocalISO } from '../../utils/data'
 import GuiaEncaminhamento from '../../components/GuiaEncaminhamento'
 import { navEncaminhamentos } from './nav'
 
@@ -79,8 +80,7 @@ const compararTempo = {
 }
 
 function formatarData(valor) {
-  if (!valor) return '—'
-  return new Date(valor).toLocaleDateString('pt-BR')
+  return formatarDataLocal(valor)
 }
 
 export default function EncaminhamentosPage() {
@@ -583,7 +583,7 @@ export default function EncaminhamentosPage() {
                     <input
                       id="agenda-modal-data"
                       type="date"
-                      min={new Date().toISOString().slice(0, 10)}
+                      min={hojeLocalISO()}
                       value={dataAgenda}
                       onChange={(ev) => {
                         setDataAgenda(ev.target.value)
