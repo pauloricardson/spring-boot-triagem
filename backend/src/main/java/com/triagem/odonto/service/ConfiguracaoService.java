@@ -55,6 +55,9 @@ public class ConfiguracaoService {
     config.setUf(uf == null ? null : uf.toUpperCase(java.util.Locale.ROOT));
     // Título da aba do navegador; vazio volta ao padrão
     config.setTituloNavegador(trimOuNulo(novas.getTituloNavegador()));
+    // Cabeçalho dos documentos impressos: cada linha (enter) vira uma linha
+    // no canto direito da guia; vazio volta ao padrão
+    config.setCabecalhoDocumento(trimOuNulo(novas.getCabecalhoDocumento()));
     ConfiguracaoSistema salvo = configuracoes.save(config);
 
     auditoria.sucesso(admin, "ALTEROU_CONFIGURACAO", "CONFIGURACAO", salvo.getId());
@@ -70,6 +73,29 @@ public class ConfiguracaoService {
     if (antiga != null) storage.remover(antiga);
     auditoria.sucesso(admin, "ALTEROU_LOGO", "CONFIGURACAO", salvo.getId());
     return salvo;
+  }
+
+  /** Salva o timbre da organização/instituição (usado nos documentos impressos). */
+  public ConfiguracaoSistema salvarTimbre(MultipartFile arquivo, Usuario admin) {
+    ConfiguracaoSistema config = obter();
+    String antigo = config.getTimbreUrl();
+    config.setTimbreUrl(storage.salvar(arquivo));
+    ConfiguracaoSistema salvo = configuracoes.save(config);
+    if (antigo != null) storage.remover(antigo);
+    auditoria.sucesso(admin, "ALTEROU_TIMBRE", "CONFIGURACAO", salvo.getId());
+    return salvo;
+  }
+
+  /** Remove o timbre; documentos impressos voltam ao cabeçalho padrão. */
+  public ConfiguracaoSistema removerTimbre(Usuario admin) {
+    ConfiguracaoSistema config = obter();
+    if (config.getTimbreUrl() != null) {
+      storage.remover(config.getTimbreUrl());
+      config.setTimbreUrl(null);
+      config = configuracoes.save(config);
+    }
+    auditoria.sucesso(admin, "REMOVEU_TIMBRE", "CONFIGURACAO", config.getId());
+    return config;
   }
 
   /** Salva o favicon enviado (ICO/PNG) e registra o caminho público. */

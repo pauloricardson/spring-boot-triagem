@@ -40,6 +40,9 @@ services:
       APP_HMAC_KEY: ${APP_HMAC_KEY:?defina-em-.env}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost}
       UPLOAD_DIR: /app/uploads
+      # Fuso horário do município: sem isso o container roda em UTC e a rotina
+      # que conclui agendamentos encerra as consultas 3h antes do horário
+      TZ: America/Fortaleza
     volumes:
       - uploads_data:/app/uploads
     depends_on:
@@ -56,6 +59,7 @@ services:
       MARIADB_DATABASE: triagem_odonto
       MARIADB_USER: ${DB_USER:-triagem}
       MARIADB_PASSWORD: ${DB_PASSWORD:?defina-em-.env}
+      TZ: America/Fortaleza
     volumes:
       - mariadb_data:/var/lib/mysql
     healthcheck:

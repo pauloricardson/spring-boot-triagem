@@ -89,6 +89,17 @@ function formatarData(valor) {
   return formatarDataLocal(valor)
 }
 
+// Data e hora da consulta agendada, ex.: 25/08/2026 às 14:30
+function formatarDataAgendamento(valor) {
+  const data = new Date(valor)
+  if (isNaN(data.getTime())) return formatarDataLocal(valor)
+  const dia = String(data.getDate()).padStart(2, '0')
+  const mes = String(data.getMonth() + 1).padStart(2, '0')
+  const hora = String(data.getHours()).padStart(2, '0')
+  const minuto = String(data.getMinutes()).padStart(2, '0')
+  return `${dia}/${mes}/${data.getFullYear()} às ${hora}:${minuto}`
+}
+
 export default function EncaminhamentosPage() {
   const [encaminhamentos, setEncaminhamentos] = useState([])
   const [regrasClassificacao, setRegrasClassificacao] = useState([])
@@ -117,6 +128,12 @@ export default function EncaminhamentosPage() {
   const location = useLocation()
 
   const aba = abas[location.pathname] || abas['/gestor/encaminhamentos']
+
+  // Troca de aba pelo menu lateral (Encaminhados, Agendados...): sai do resumo
+  // da guia e mostra a lista da aba escolhida
+  useEffect(() => {
+    setGuia(null)
+  }, [location.pathname])
 
   useEffect(() => {
     api('/encaminhamentos')
@@ -215,6 +232,13 @@ export default function EncaminhamentosPage() {
             : e
         )
       )
+      // Se a guia movimentada estiver aberta na pré-visualização, mantém o
+      // status exibido em sincronia
+      setGuia((g) =>
+        g && g._id === id
+          ? { ...g, status: atualizada.status, dataAgendamento: atualizada.dataAgendamento }
+          : g
+      )
       fecharAcoes()
     } catch (err) {
       setErroAcao(err.message)
@@ -235,6 +259,214 @@ export default function EncaminhamentosPage() {
     moverGuia(id, { status: 'agendado', dataAgendamento: `${dataAgenda}T${horario}` })
   }
 
+  // Janela de movimentação (agendar/cancelar): compartilhada entre a lista e
+  // a pré-visualização da guia
+  const modalMovimentacao = (
+    <div
+      className={`modal-overlay ${movimentando ? 'aberto' : ''}`}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).classList.contains('modal-overlay')) fecharAcoes()
+      }}
+    >
+        {movimentando && (
+          <div className="modal-content modal-movimentacao">
+            <div className="modal-header">
+              <h3>
+                <i className="fa-solid fa-right-left"></i> Movimentação da guia
+              </h3>
+              <button type="button" className="modal-sair" onClick={fecharAcoes}>
+                <i className="fa-solid fa-right-from-bracket"></i> Sair
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="modal-texto-confirmacao">
+                Paciente <strong>{movimentando.paciente}</strong> —{' '}
+                {movimentando.especialidadeNome ||
+                  movimentando.especialidade?.nome ||
+                  'especialidade não informada'}
+              </p>
+
+              {erroAcao && <span className="menu-acoes-erro">{erroAcao}</span>}
+
+              {modoMovimento === 'menu' && (
+                <div className="modal-botoes-confirmacao">
+                  {movimentando.status === 'encaminhado' && (
+                    <button
+                      type="button"
+                      className="btn-menu-acao"
+                      onClick={() => {
+                        setModoMovimento('agendar')
+                        setDataAgenda('')
+                        setHoraAgenda('')
+                        setMinutoAgenda('')
+                        setErroAcao('')
+                      }}
+                    >
+                      <i className="fa-solid fa-calendar-plus"></i> Agendar
+                    </button>
+                  )}
+                  {movimentando.status === 'agendado' && (
+                    <button
+                      type="button"
+                      className="btn-menu-acao"
+                      onClick={() => setModoMovimento('desagendar')}
+                    >
+                      <i className="fa-solid fa-calendar-xmark"></i> Cancelar
+                      agendamento
+                    </button>
+                  )}
+                  {['encaminhado', 'agendado'].includes(
+                    movimentando.status
+                  ) && (
+                    <button
+                      type="button"
+                      className="btn-menu-acao cancelar"
+                      onClick={() => setModoMovimento('cancelar')}
+                    >
+                      <i className="fa-solid fa-ban"></i> Cancelar encaminhamento
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {modoMovimento === 'desagendar' && (
+                <>
+                  <p className="modal-texto-confirmacao">
+                    Deseja realmente cancelar este agendamento? O paciente{' '}
+                    <strong>{movimentando.paciente}</strong> retornará à lista
+                    de espera nos encaminhamentos e poderá ser agendado
+                    novamente.
+                  </p>
+                  <div className="modal-botoes-confirmacao">
+                    <button
+                      type="button"
+                      className="btn-voltar-modal"
+                      onClick={() => setModoMovimento('menu')}
+                    >
+                      Não, voltar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-confirmar-agendar"
+                      onClick={() =>
+                        moverGuia(movimentando._id, { status: 'encaminhado' })
+                      }
+                    >
+                      <i className="fa-solid fa-calendar-xmark"></i> Sim,
+                      cancelar agendamento
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {modoMovimento === 'agendar' && (
+                <div className="form-agendar">
+                  <div className="form-group">
+                    <label htmlFor="agenda-modal-data">Data da consulta</label>
+                    <input
+                      id="agenda-modal-data"
+                      type="date"
+                      min={hojeLocalISO()}
+                      value={dataAgenda}
+                      onChange={(ev) => {
+                        setDataAgenda(ev.target.value)
+                        setErroAcao('')
+                      }}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="agenda-modal-hora">Horário da consulta</label>
+                    <div className="selecao-horario">
+                      <select
+                        id="agenda-modal-hora"
+                        value={horaAgenda}
+                        onChange={(ev) => {
+                          setHoraAgenda(ev.target.value)
+                          setErroAcao('')
+                        }}
+                      >
+                        <option value="">Hora</option>
+                        {Array.from({ length: 14 }, (_, i) => String(i + 7).padStart(2, '0')).map(
+                          (h) => (
+                            <option key={h} value={h}>
+                              {h}h
+                            </option>
+                          )
+                        )}
+                      </select>
+                      <select
+                        aria-label="Minutos do horário da consulta"
+                        value={minutoAgenda}
+                        onChange={(ev) => {
+                          setMinutoAgenda(ev.target.value)
+                          setErroAcao('')
+                        }}
+                      >
+                        <option value="">Min</option>
+                        {['00', '15', '30', '45'].map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="form-agendar-botoes">
+                    <button
+                      type="button"
+                      className="btn-confirmar-agendar"
+                      disabled={!dataAgenda || !horaAgenda || !minutoAgenda}
+                      onClick={() => confirmarAgendamento(movimentando._id)}
+                    >
+                      <i className="fa-solid fa-check"></i> Confirmar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-voltar-agendar"
+                      onClick={() => {
+                        setModoMovimento('menu')
+                        setErroAcao('')
+                      }}
+                    >
+                      Voltar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {modoMovimento === 'cancelar' && (
+                <>
+                  <p className="modal-texto-confirmacao">
+                    Deseja realmente cancelar esta guia? O encaminhamento será
+                    movido para a aba <strong>Cancelados</strong> e{' '}
+                    <strong>esta ação não poderá ser desfeita</strong>.
+                  </p>
+                  <div className="modal-botoes-confirmacao">
+                    <button
+                      type="button"
+                      className="btn-voltar-modal"
+                      onClick={() => setModoMovimento('menu')}
+                    >
+                      Não, voltar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-confirmar-cancelamento"
+                      onClick={() =>
+                        moverGuia(movimentando._id, { status: 'cancelado' })
+                      }
+                    >
+                      <i className="fa-solid fa-ban"></i> Sim, cancelar guia
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+  )
+
   // Pré-visualização da guia selecionada pela ação "Visualizar"
   if (guia) {
     return (
@@ -243,14 +475,41 @@ export default function EncaminhamentosPage() {
         subtitulo="Pré-visualização da guia de encaminhamento"
         nav={navEncaminhamentos}
       >
+        {/* Agendamento da consulta, quando já marcado pela regulação */}
+        {guia.status === 'agendado' && guia.dataAgendamento && (
+          <div className="msg-sucesso" style={{ marginBottom: 16 }}>
+            <i className="fa-solid fa-calendar-check"></i>
+            <span>
+              Consulta agendada para <strong>{formatarDataAgendamento(guia.dataAgendamento)}</strong>.
+            </span>
+          </div>
+        )}
+
         <GuiaEncaminhamento
           encaminhamento={guia}
           regrasClassificacao={regrasClassificacao}
           usuario={null}
-          mensagemSucesso="Guia localizada com sucesso! Confira os dados e imprima."
           textoVoltar="Voltar para a lista"
+          acoesTopo={
+            ['encaminhado', 'agendado'].includes(guia.status) ? (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  setMovimentando(guia)
+                  setModoMovimento('menu')
+                  setErroAcao('')
+                }}
+              >
+                <i className="fa-solid fa-right-left"></i>
+                <span>Movimentar guia</span>
+              </button>
+            ) : undefined
+          }
           onClose={() => setGuia(null)}
         />
+
+        {modalMovimentacao}
       </Painel>
     )
   }
@@ -492,209 +751,7 @@ export default function EncaminhamentosPage() {
         </div>
       </div>
 
-      <div
-        className={`modal-overlay ${movimentando ? 'aberto' : ''}`}
-        onClick={(e) => {
-          if ((e.target as HTMLElement).classList.contains('modal-overlay')) fecharAcoes()
-        }}
-      >
-        {movimentando && (
-          <div className="modal-content modal-movimentacao">
-            <div className="modal-header">
-              <h3>
-                <i className="fa-solid fa-right-left"></i> Movimentação da guia
-              </h3>
-              <button type="button" className="modal-sair" onClick={fecharAcoes}>
-                <i className="fa-solid fa-right-from-bracket"></i> Sair
-              </button>
-            </div>
-            <div className="modal-body">
-              <p className="modal-texto-confirmacao">
-                Paciente <strong>{movimentando.paciente}</strong> —{' '}
-                {movimentando.especialidadeNome ||
-                  movimentando.especialidade?.nome ||
-                  'especialidade não informada'}
-              </p>
-
-              {erroAcao && <span className="menu-acoes-erro">{erroAcao}</span>}
-
-              {modoMovimento === 'menu' && (
-                <div className="modal-botoes-confirmacao">
-                  {movimentando.status === 'encaminhado' && (
-                    <button
-                      type="button"
-                      className="btn-menu-acao"
-                      onClick={() => {
-                        setModoMovimento('agendar')
-                        setDataAgenda('')
-                        setHoraAgenda('')
-                        setMinutoAgenda('')
-                        setErroAcao('')
-                      }}
-                    >
-                      <i className="fa-solid fa-calendar-plus"></i> Agendar
-                    </button>
-                  )}
-                  {movimentando.status === 'agendado' && (
-                    <button
-                      type="button"
-                      className="btn-menu-acao"
-                      onClick={() => setModoMovimento('desagendar')}
-                    >
-                      <i className="fa-solid fa-calendar-xmark"></i> Cancelar
-                      agendamento
-                    </button>
-                  )}
-                  {['encaminhado', 'agendado'].includes(
-                    movimentando.status
-                  ) && (
-                    <button
-                      type="button"
-                      className="btn-menu-acao cancelar"
-                      onClick={() => setModoMovimento('cancelar')}
-                    >
-                      <i className="fa-solid fa-ban"></i> Cancelar encaminhamento
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {modoMovimento === 'desagendar' && (
-                <>
-                  <p className="modal-texto-confirmacao">
-                    Deseja realmente cancelar este agendamento? O paciente{' '}
-                    <strong>{movimentando.paciente}</strong> retornará à lista
-                    de espera nos encaminhamentos e poderá ser agendado
-                    novamente.
-                  </p>
-                  <div className="modal-botoes-confirmacao">
-                    <button
-                      type="button"
-                      className="btn-voltar-modal"
-                      onClick={() => setModoMovimento('menu')}
-                    >
-                      Não, voltar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-confirmar-agendar"
-                      onClick={() =>
-                        moverGuia(movimentando._id, { status: 'encaminhado' })
-                      }
-                    >
-                      <i className="fa-solid fa-calendar-xmark"></i> Sim,
-                      cancelar agendamento
-                    </button>
-                  </div>
-                </>
-              )}
-
-              {modoMovimento === 'agendar' && (
-                <div className="form-agendar">
-                  <div className="form-group">
-                    <label htmlFor="agenda-modal-data">Data da consulta</label>
-                    <input
-                      id="agenda-modal-data"
-                      type="date"
-                      min={hojeLocalISO()}
-                      value={dataAgenda}
-                      onChange={(ev) => {
-                        setDataAgenda(ev.target.value)
-                        setErroAcao('')
-                      }}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="agenda-modal-hora">Horário da consulta</label>
-                    <div className="selecao-horario">
-                      <select
-                        id="agenda-modal-hora"
-                        value={horaAgenda}
-                        onChange={(ev) => {
-                          setHoraAgenda(ev.target.value)
-                          setErroAcao('')
-                        }}
-                      >
-                        <option value="">Hora</option>
-                        {Array.from({ length: 14 }, (_, i) => String(i + 7).padStart(2, '0')).map(
-                          (h) => (
-                            <option key={h} value={h}>
-                              {h}h
-                            </option>
-                          )
-                        )}
-                      </select>
-                      <select
-                        aria-label="Minutos do horário da consulta"
-                        value={minutoAgenda}
-                        onChange={(ev) => {
-                          setMinutoAgenda(ev.target.value)
-                          setErroAcao('')
-                        }}
-                      >
-                        <option value="">Min</option>
-                        {['00', '15', '30', '45'].map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="form-agendar-botoes">
-                    <button
-                      type="button"
-                      className="btn-confirmar-agendar"
-                      disabled={!dataAgenda || !horaAgenda || !minutoAgenda}
-                      onClick={() => confirmarAgendamento(movimentando._id)}
-                    >
-                      <i className="fa-solid fa-check"></i> Confirmar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-voltar-agendar"
-                      onClick={() => {
-                        setModoMovimento('menu')
-                        setErroAcao('')
-                      }}
-                    >
-                      Voltar
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {modoMovimento === 'cancelar' && (
-                <>
-                  <p className="modal-texto-confirmacao">
-                    Deseja realmente cancelar esta guia? O encaminhamento será
-                    movido para a aba <strong>Cancelados</strong> e{' '}
-                    <strong>esta ação não poderá ser desfeita</strong>.
-                  </p>
-                  <div className="modal-botoes-confirmacao">
-                    <button
-                      type="button"
-                      className="btn-voltar-modal"
-                      onClick={() => setModoMovimento('menu')}
-                    >
-                      Não, voltar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-confirmar-cancelamento"
-                      onClick={() =>
-                        moverGuia(movimentando._id, { status: 'cancelado' })
-                      }
-                    >
-                      <i className="fa-solid fa-ban"></i> Sim, cancelar guia
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      {modalMovimentacao}
     </Painel>
   )
 }

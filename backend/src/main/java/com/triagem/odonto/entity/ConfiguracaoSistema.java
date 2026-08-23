@@ -37,6 +37,13 @@ public class ConfiguracaoSistema extends BaseEntity {
   @Column(name = "logo_url", length = 255)
   private String logoUrl;
 
+  /**
+   * Timbre da organização/instituição (caminho público da imagem enviada).
+   * É a imagem usada no cabeçalho dos documentos impressos (guias, relatórios).
+   */
+  @Column(name = "timbre_url", length = 255)
+  private String timbreUrl;
+
   /** Favicon do cliente (caminho público, ex.: /uploads/x.ico); null = padrão do sistema. */
   @Column(name = "favicon_url", length = 255)
   private String faviconUrl;
@@ -61,6 +68,14 @@ public class ConfiguracaoSistema extends BaseEntity {
   @Column(name = "titulo_navegador", length = 160)
   private String tituloNavegador;
 
+  /**
+   * Texto do canto direito do cabeçalho dos documentos impressos, uma linha por
+   * quebra de linha (null/vazio = "MINISTÉRIO DA SAÚDE / ESTADO DO CEARÁ /
+   * MUNICÍPIO DE IGUATU").
+   */
+  @Column(name = "cabecalho_documento", columnDefinition = "TEXT")
+  private String cabecalhoDocumento;
+
   public String getCorPrimariaEscura() { return corPrimariaEscura; }
   public void setCorPrimariaEscura(String corPrimariaEscura) { this.corPrimariaEscura = corPrimariaEscura; }
   public String getCorPrimariaMedia() { return corPrimariaMedia; }
@@ -73,6 +88,8 @@ public class ConfiguracaoSistema extends BaseEntity {
   public void setCorDestaque(String corDestaque) { this.corDestaque = corDestaque; }
   public String getLogoUrl() { return logoUrl; }
   public void setLogoUrl(String logoUrl) { this.logoUrl = logoUrl; }
+  public String getTimbreUrl() { return timbreUrl; }
+  public void setTimbreUrl(String timbreUrl) { this.timbreUrl = timbreUrl; }
   public String getFaviconUrl() { return faviconUrl; }
   public void setFaviconUrl(String faviconUrl) { this.faviconUrl = faviconUrl; }
   public String getNomeSistema() { return nomeSistema; }
@@ -85,4 +102,6 @@ public class ConfiguracaoSistema extends BaseEntity {
   public void setUf(String uf) { this.uf = uf; }
   public String getTituloNavegador() { return tituloNavegador; }
   public void setTituloNavegador(String tituloNavegador) { this.tituloNavegador = tituloNavegador; }
+  public String getCabecalhoDocumento() { return cabecalhoDocumento; }
+  public void setCabecalhoDocumento(String cabecalhoDocumento) { this.cabecalhoDocumento = cabecalhoDocumento; }
 }

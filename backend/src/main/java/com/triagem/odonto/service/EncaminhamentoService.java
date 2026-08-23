@@ -188,9 +188,12 @@ public class EncaminhamentoService {
     enc.setTelefone(paciente.getTelefone());
     enc.setNomeMae(paciente.getNomeMae());
     enc.setMunicipioNascimento(paciente.getMunicipioNascimento());
+    enc.setEnderecoPaciente(paciente.getEndereco());
+    enc.setAgenteSaude(paciente.getAgenteSaude());
     enc.setPacienteId(paciente.getId());
     enc.setEspecialidadeId(esp.getId());
     enc.setEspecialidadeNome(esp.getNome());
+    enc.setEspecialidadeDescricao(esp.getDescricao());
     enc.setMotivo(dados.motivo().trim());
     enc.setHipoteseDiagnostico(trimOuNulo(dados.hipoteseDiagnostico()));
     enc.setObservacoes(trimOuNulo(dados.observacoes()));
@@ -198,7 +201,22 @@ public class EncaminhamentoService {
     enc.setPontuacaoTriagem(pontuacao);
     enc.setDentista(dentista.getNome());
     enc.setDentistaId(dentista.getId());
+    enc.setCpfDentista(dentista.getCpf());
+    enc.setCroDentista(dentista.getCro());
+    enc.setFuncaoDentista(dentista.getFuncao() == null || dentista.getFuncao().isBlank()
+        ? "Cirurgião-dentista" : dentista.getFuncao());
     enc.setUnidadeSaude(dentista.getUnidadeSaude());
+    // Congela nome, CNES e endereço da unidade: a guia é um documento emitido e
+    // não pode depender de dados atuais do profissional ou da unidade
+    Unidade unidade = dentista.getUnidadeSaude() == null ? null
+        : unidades.findByApelido(dentista.getUnidadeSaude().trim()).orElse(null);
+    if (unidade != null) {
+      enc.setUnidadeNome(unidade.getNome());
+      enc.setUnidadeCnes(unidade.getCnes());
+      enc.setUnidadeEndereco(unidade.getEndereco());
+    } else if (dentista.getUnidadeSaude() != null) {
+      enc.setUnidadeNome(dentista.getUnidadeSaude());
+    }
     enc.setCodigoVerificador(gerarCodigoVerificador());
     Encaminhamento salvo = encaminhamentos.save(enc);
     auditoria.sucesso(dentista, "CRIOU_ENCAMINHAMENTO", "ENCAMINHAMENTO", salvo.getId());
@@ -259,13 +277,17 @@ public class EncaminhamentoService {
       throw RegraNegocioException.naoEncontrado("Guia não encontrada. Verifique o código digitado.");
     }
 
-    // Local de emissão: unidade de saúde vinculada ao profissional solicitante
-    String local = "";
-    if (enc.getDentistaId() != null) {
-      Usuario dentista = usuarios.findById(enc.getDentistaId()).orElse(null);
-      if (dentista != null && dentista.getUnidadeSaude() != null) {
-        Unidade unidade = unidades.findByApelido(dentista.getUnidadeSaude().trim()).orElse(null);
-        local = unidade != null ? unidade.getNome() : dentista.getUnidadeSaude();
+    // Local de emissão: nome da unidade congelado na emissão da guia;
+    // guias antigas sem esse dado caem na unidade atual do profissional
+    String local = enc.getUnidadeNome();
+    if (local == null || local.isBlank()) {
+      local = "";
+      if (enc.getDentistaId() != null) {
+        Usuario dentista = usuarios.findById(enc.getDentistaId()).orElse(null);
+        if (dentista != null && dentista.getUnidadeSaude() != null) {
+          Unidade unidade = unidades.findByApelido(dentista.getUnidadeSaude().trim()).orElse(null);
+          local = unidade != null ? unidade.getNome() : dentista.getUnidadeSaude();
+        }
       }
     }
 
@@ -333,8 +355,11 @@ public class EncaminhamentoService {
     return guias;
   }
 
-  /** Unidade de saúde vinculada ao profissional solicitante da guia. */
+  /** Nome da unidade de emissão congelado na guia; fallback para guias antigas. */
   private String localEmissao(Encaminhamento enc) {
+    if (enc.getUnidadeNome() != null && !enc.getUnidadeNome().isBlank()) {
+      return enc.getUnidadeNome();
+    }
     if (enc.getDentistaId() == null) return "";
     Usuario dentista = usuarios.findById(enc.getDentistaId()).orElse(null);
     if (dentista == null || dentista.getUnidadeSaude() == null) return "";

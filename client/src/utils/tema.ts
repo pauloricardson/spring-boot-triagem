@@ -9,6 +9,8 @@ export interface Tema {
   corDestaque?: string | null
   /** Logo do cliente (/uploads/...); null = ícone padrão de dente */
   logoUrl?: string | null
+  /** Timbre da organização/instituição (/uploads/...); null = cabeçalho padrão nos documentos impressos */
+  timbreUrl?: string | null
   /** Favicon do cliente (/uploads/...); null = favicon padrão do sistema */
   faviconUrl?: string | null
   /** Nome do sistema no cabeçalho */
@@ -21,6 +23,8 @@ export interface Tema {
   uf?: string | null
   /** Título da aba do navegador; null = título padrão do sistema */
   tituloNavegador?: string | null
+  /** Linhas do canto direito do cabeçalho dos documentos impressos; null = padrão (MS/Estado/Município) */
+  cabecalhoDocumento?: string | null
 }
 
 export type ChaveCor =

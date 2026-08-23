@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTema } from '../context/TemaContext'
 import { maskCPF } from '../utils/cpf'
 
@@ -76,6 +76,45 @@ function logoDaMarca(tema: { logoUrl?: string | null } | null | undefined): stri
   }
 }
 
+/** Timbre institucional (URL absoluta) usado no cabeçalho dos documentos impressos. */
+function timbreInstituicao(tema: { timbreUrl?: string | null } | null | undefined): string {
+  if (!tema?.timbreUrl) return ''
+  try {
+    return new URL(tema.timbreUrl, window.location.origin).href
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Cor da classificação de risco conforme a matriz: escala do azul (sem risco)
+ * ao vermelho (altíssimo) — verde, amarelo e laranja nos intermediários.
+ */
+function corRisco(nivel: string | undefined | null): string {
+  const n = nivel || ''
+  if (n.includes('Altíssimo')) return '#dc2626'
+  if (n.includes('Alto')) return '#ea580c'
+  if (n.includes('Médio')) return '#ca8a04'
+  if (n.includes('Baixo')) return '#15803d'
+  return '#1351b4'
+}
+
+/**
+ * Linhas do canto direito do cabeçalho: texto configurado pelo admin (cada
+ * Enter vira uma linha); vazio = bloco em branco. HTML é escapado — é texto,
+ * não marcação.
+ */
+function linhasCabecalho(tema: { cabecalhoDocumento?: string | null } | null | undefined): string {
+  const texto = (tema?.cabecalhoDocumento || '').trim()
+  return texto
+    .split(/\r?\n/)
+    .map((linha) => linha
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .trim())
+    .filter(Boolean)
+    .join('<br>')
+}
+
 function dataHoraImpressao() {
   const agora = new Date()
   const dia = String(agora.getDate()).padStart(2, '0')
@@ -94,6 +133,8 @@ interface GuiaProps {
   especialidadeDisplay?: string
   mensagemSucesso?: string
   textoVoltar?: string
+  /** Ações extras no topo do resumo (ex.: movimentar guia, no painel do gestor) */
+  acoesTopo?: ReactNode
   onClose: () => void
 }
 
@@ -105,11 +146,24 @@ export default function GuiaEncaminhamento({
   especialidadeDisplay,
   mensagemSucesso,
   textoVoltar,
+  acoesTopo,
   onClose,
 }: GuiaProps) {
   const frameRef = useRef(null)
   const { tema: temaGuia } = useTema()
   const [gerandoPdf, setGerandoPdf] = useState(false)
+  // Rótulo do último campo copiado no resumo (feedback do ícone de copiar)
+  const [copiado, setCopiado] = useState('')
+
+  async function copiarCampo(valor: string, rotulo: string) {
+    try {
+      await navigator.clipboard.writeText(valor)
+      setCopiado(rotulo)
+      setTimeout(() => setCopiado((atual) => (atual === rotulo ? '' : atual)), 1500)
+    } catch {
+      // clipboard indisponível (contexto não seguro): ignora silenciosamente
+    }
+  }
 
   const enc = encaminhamento
   const idade = calcularIdade(enc.dataNascimento)
@@ -123,21 +177,25 @@ export default function GuiaEncaminhamento({
   const risco = classificarRisco(enc.pontuacaoTriagem || 0, regrasClassificacao)
   const obsTriagem = gerarObservacoesTriagem(enc.triagem)
 
-  const nomeDentista = usuario?.nome || enc.dentista || ''
-  const cpfDentista = usuario?.cpf || ''
-  const cro = usuario?.cro || ''
-  const funcao = usuario?.funcao || 'Cirurgião-dentista'
-  const nomeUnidade = unidade?.nome || usuario?.unidadeSaude || ''
-  const enderecoUnidade = unidade?.endereco || ''
-  const cnes = unidade?.cnes || ''
+  // Dados do profissional e da unidade vêm do que foi salvo na guia na emissão
+  // (documento emitido). Sessão/unidade atual servem apenas de fallback para
+  // guias antigas emitidas antes desse snapshot.
+  const nomeDentista = enc.dentista || usuario?.nome || ''
+  const cpfDentista = enc.cpfDentista || usuario?.cpf || ''
+  const cro = enc.croDentista || usuario?.cro || ''
+  const funcao = enc.funcaoDentista || usuario?.funcao || 'Cirurgião-dentista'
+  const nomeUnidade = enc.unidadeNome || unidade?.nome || usuario?.unidadeSaude || ''
+  const enderecoUnidade = enc.unidadeEndereco || unidade?.endereco || ''
+  const cnes = enc.unidadeCnes || unidade?.cnes || ''
   const dataCriacao = formatarData(enc.createdAt)
   // Chave de validação da guia e URL pública do sistema de conferência
   const codigoVerificador = enc.codigoVerificador || ''
   const urlValidacao = `${window.location.origin}/validar-documento`
 
-  // "Nome de Exibição - Descrição": prioriza o texto montado no formulário
-  // (a lista de especialidades já carregada) e cai para o nome salvo na guia
+  // Especialidade da guia: prioriza a descrição congelada na emissão; guias
+  // antigas sem esse dado caem no texto montado no formulário ou no nome
   const especialidade =
+    enc.especialidadeDescricao ||
     especialidadeDisplay ||
     (enc.especialidade?.nome && enc.especialidade?.descricao
       ? `${enc.especialidade.nome} - ${enc.especialidade.descricao}`
@@ -154,6 +212,11 @@ export default function GuiaEncaminhamento({
   ].filter(Boolean).join('<br>')
 
   const logoUrl = logoDaMarca(temaGuia)
+  // Timbre institucional: quando configurado, substitui o mastro de texto
+  // no cabeçalho dos documentos impressos
+  const timbreUrl = timbreInstituicao(temaGuia)
+  // Linhas do canto direito: configuráveis pelo admin (Enter = nova linha)
+  const cabecalhoDoc = linhasCabecalho(temaGuia)
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -182,6 +245,8 @@ export default function GuiaEncaminhamento({
     flex: 1;
     padding: 5mm 6mm 4mm;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
   /* Faixa lateral de validação: URL do sistema e chave única da guia */
   .lateral {
@@ -209,16 +274,24 @@ export default function GuiaEncaminhamento({
   }
   .header {
     display: grid;
-    grid-template-columns: 1fr 1.35fr;
+    grid-template-columns: 1fr 1.3fr 1fr;
     min-height: 11mm;
     border-bottom: 1.5px solid #111;
     align-items: center;
     margin-bottom: 4mm;
   }
+  /* Timbre institucional à esquerda (fallback: logo do sistema) */
+  .brand {
+    display: flex;
+    align-items: center;
+    padding: 1.5mm 2mm 1.5mm 0;
+  }
+  /* Nome e endereço da unidade centralizados */
   .unit {
     font-size: 10px;
     font-weight: 700;
     line-height: 1.35;
+    text-align: center;
   }
   .unit .address {
     display: block;
@@ -231,6 +304,7 @@ export default function GuiaEncaminhamento({
     padding-left: 5mm;
     font-size: 8px;
     line-height: 1.35;
+    text-align: right;
   }
   .title {
     text-align: center;
@@ -299,8 +373,8 @@ export default function GuiaEncaminhamento({
     text-align: center;
     border-bottom: 1px solid #111;
     padding: 0.5mm 2mm 0.5mm;
-    width: 62%;
-    margin: 4mm auto 1mm;
+    width: 40%;
+    margin: 14mm auto 1mm;
   }
   .professional {
     text-align: center;
@@ -308,9 +382,11 @@ export default function GuiaEncaminhamento({
     line-height: 1.35;
   }
   .professional strong { font-size: 9px; }
+  /* Empurra o bloco de contra-referência para o fim da folha A4 */
   .divider {
     border-top: 1.5px solid #111;
     margin: 3mm 0 2mm;
+    margin-top: auto;
   }
   .counter-grid {
     display: grid;
@@ -401,14 +477,19 @@ export default function GuiaEncaminhamento({
   <div class="page-body">
 
   <header class="header">
+    <div class="brand">
+      ${timbreUrl
+        ? `<img src="${timbreUrl}" alt="Timbre institucional" style="max-height:52px;max-width:172px;object-fit:contain;" />`
+        : logoUrl
+          ? `<img src="${logoUrl}" alt="Logo" style="max-height:45px;max-width:120px;object-fit:contain;" />`
+          : ''}
+    </div>
     <div class="unit">
       ${nomeUnidade}
       ${enderecoUnidade ? `<span class="address">${enderecoUnidade}</span>` : ''}
     </div>
     <div class="gov">
-      ${logoUrl ? `<img src="${logoUrl}" alt="Logo" style="max-height:60px;max-width:160px;object-fit:contain;" />` : 'MINISTÉRIO DA SAÚDE<br>'}
-      ESTADO DO CEARÁ<br>
-      MUNICÍPIO DE IGUATU
+      ${cabecalhoDoc}
     </div>
   </header>
 
@@ -426,7 +507,7 @@ export default function GuiaEncaminhamento({
     </div>
     <div class="field risk">
       <span class="label">Classificação</span>
-      <div class="value">${risco.titulo}</div>
+      <div class="value" style="color:${corRisco(risco.nivel)};">${risco.titulo}</div>
     </div>
   </div>
 
@@ -457,6 +538,17 @@ export default function GuiaEncaminhamento({
     <div class="field">
       <span class="label">Município de nascimento</span>
       <div class="value">${enc.municipioNascimento || ''}</div>
+    </div>
+  </div>
+
+  <div class="grid row-3">
+    <div class="field">
+      <span class="label">Endereço</span>
+      <div class="value">${enc.enderecoPaciente || ''}</div>
+    </div>
+    <div class="field">
+      <span class="label">Agente de saúde</span>
+      <div class="value">${enc.agenteSaude || ''}</div>
     </div>
   </div>
 
@@ -603,9 +695,58 @@ export default function GuiaEncaminhamento({
       ])
       const pagina = frame.contentDocument?.querySelector('.page')
       if (!pagina) throw new Error('Guia não renderizada.')
+
+      // html2canvas não renderiza writing-mode vertical nem transform rotate
+      // da faixa lateral. Contorno: o texto é desenhado num canvas já
+      // rotacionado -90° (linha única, lendo de baixo para cima), vira <img>
+      // substituindo o texto no próprio iframe (imagens recém-criadas no
+      // clone não são decodificadas a tempo) e o original é restaurado
+      // depois da captura.
+      const textoVertical = (texto: string, fontePx: number, negrito: boolean, espaco: number) => {
+        const fonte = `${negrito ? '700 ' : ''}${fontePx}px Arial, Helvetica, sans-serif`
+        const medio = document.createElement('canvas').getContext('2d')!
+        medio.font = fonte
+        const larguraTexto =
+          [...texto].reduce((s, ch) => s + medio.measureText(ch).width, 0) + espaco * texto.length
+        const alturaImg = Math.ceil(fontePx * 2)
+        const larguraImg = Math.ceil(larguraTexto) + 10
+        const c = document.createElement('canvas')
+        c.width = alturaImg
+        c.height = larguraImg
+        const ctx = c.getContext('2d')!
+        ctx.font = fonte
+        ctx.fillStyle = '#111'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        // rotaciona o contexto: o texto sai em linha única, de baixo para cima
+        ctx.translate(alturaImg / 2, larguraImg / 2)
+        ctx.rotate(-Math.PI / 2)
+        ctx.fillText(texto, 0, 0)
+        return c.toDataURL('image/png')
+      }
+
+      const docGuia = frame.contentDocument as Document
+      const substituidos: Array<{ original: Element; img: HTMLImageElement }> = []
+      for (const el of Array.from(docGuia.querySelectorAll<HTMLElement>('.side-text'))) {
+        const codigo = el.classList.contains('side-code')
+        const img = docGuia.createElement('img')
+        img.src = textoVertical(el.textContent || '', codigo ? 8.5 : 7, codigo, codigo ? 1 : 0.4)
+        img.alt = el.textContent || ''
+        img.style.maxHeight = '260px'
+        img.style.maxWidth = '56px'
+        img.style.objectFit = 'contain'
+        el.replaceWith(img)
+        substituidos.push({ original: el, img })
+      }
+      // garante que as imagens estejam decodificadas antes da captura
+      await Promise.all(substituidos.map(({ img }) => img.decode().catch(() => {})))
+
       const canvas = await html2canvas(pagina as HTMLElement, {
         scale: 2,
         backgroundColor: '#ffffff',
+      }).finally(() => {
+        // restaura o texto vertical original na guia exibida
+        for (const { original, img } of substituidos) img.replaceWith(original)
       })
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
       const largura = 210
@@ -632,15 +773,19 @@ export default function GuiaEncaminhamento({
   const resumo = [
     { rotulo: 'Paciente', valor: enc.paciente },
     { rotulo: 'CPF', valor: maskCPF(enc.cpf || '') },
-    { rotulo: 'Sexo / Idade', valor: `${sexo} — ${idade}` },
+    { rotulo: 'Sexo', valor: sexo },
+    { rotulo: 'Idade', valor: idade },
     { rotulo: 'Data de nascimento', valor: dtNasc },
     { rotulo: 'Telefone', valor: formatarTelefone(enc.telefone) },
+    { rotulo: 'Endereço', valor: enc.enderecoPaciente },
     { rotulo: 'Nome da mãe', valor: enc.nomeMae },
+    { rotulo: 'Município/UF de nascimento', valor: enc.municipioNascimento },
+    { rotulo: 'Agente de Saúde (ACS)', valor: enc.agenteSaude },
     { rotulo: 'Especialidade', valor: especialidade },
     { rotulo: 'Classificação de risco', valor: risco.titulo, destaque: true },
     { rotulo: 'Hipótese / Diagnóstico (CID10)', valor: hipotese },
     { rotulo: 'Motivo do encaminhamento', valor: motivo },
-    { rotulo: 'Unidade de saúde solicitante', valor: nomeUnidade },
+    { rotulo: 'Unidade de Saúde solicitante', valor: nomeUnidade },
     { rotulo: 'Profissional solicitante', valor: nomeDentista },
     { rotulo: 'Data de emissão', valor: dataCriacao },
     {
@@ -651,10 +796,21 @@ export default function GuiaEncaminhamento({
 
   return (
     <div>
-      {/* Mensagem de sucesso em verde, seguindo o padrão do site */}
-      <div className="msg-sucesso">
-        <i className="fa-solid fa-circle-check"></i>
-        <span>{mensagemSucesso || 'Encaminhamento registrado com sucesso!'}</span>
+      {/* Mensagem opcional (ex.: emissão registrada); sem mensagem, nada é exibido */}
+      {mensagemSucesso && (
+        <div className="msg-sucesso">
+          <i className="fa-solid fa-circle-check"></i>
+          <span>{mensagemSucesso}</span>
+        </div>
+      )}
+
+      {/* Ações de navegação/gestão no topo do resumo */}
+      <div className="form-botoes" style={{ marginBottom: 16 }}>
+        <button type="button" className="btn-secundario" onClick={onClose}>
+          <i className="fa-solid fa-arrow-left"></i>
+          <span>{textoVoltar || 'Voltar para a lista'}</span>
+        </button>
+        {acoesTopo}
       </div>
 
       {/* Resumo das informações + guia em miniatura no canto superior direito */}
@@ -666,13 +822,43 @@ export default function GuiaEncaminhamento({
           </h3>
           <div className="guia-resumo-grid">
             {resumo.map((item) => (
-              <div className="guia-resumo-item" key={item.rotulo}>
+              <div
+                className="guia-resumo-item"
+                key={item.rotulo}
+                style={{ position: 'relative', paddingRight: 28 }}
+              >
                 <span className="guia-resumo-rotulo">{item.rotulo}</span>
                 <span
                   className={`guia-resumo-valor ${item.destaque ? 'destaque' : ''}`}
+                  style={item.destaque ? { color: corRisco(risco.nivel) } : undefined}
                 >
                   {item.valor || '—'}
                 </span>
+                {item.valor && (
+                  <button
+                    type="button"
+                    title={`Copiar: ${item.rotulo}`}
+                    aria-label={`Copiar ${item.rotulo}`}
+                    onClick={() => copiarCampo(item.valor, item.rotulo)}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      right: 0,
+                      border: 'none',
+                      background: 'transparent',
+                      cursor: 'pointer',
+                      color: copiado === item.rotulo ? 'var(--gov-green, #15803d)' : 'var(--gov-gray-50, #64748b)',
+                      fontSize: 12,
+                      padding: 2,
+                      lineHeight: 1,
+                      opacity: 1,
+                    }}
+                  >
+                    <i
+                      className={`fa-solid ${copiado === item.rotulo ? 'fa-check' : 'fa-copy'}`}
+                    ></i>
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -703,36 +889,32 @@ export default function GuiaEncaminhamento({
             <i className="fa-solid fa-magnifying-glass"></i>
             <span>Visualizar guia em tamanho real</span>
           </button>
-        </div>
-      </div>
 
-      {/* Ações: voltar, imprimir e baixar PDF */}
-      <div className="form-botoes">
-        <button type="button" className="btn-secundario" onClick={onClose}>
-          <i className="fa-solid fa-arrow-left"></i>
-          <span>{textoVoltar || 'Voltar para a lista'}</span>
-        </button>
-        <button
-          type="button"
-          className="btn-consultar"
-          onClick={imprimir}
-          style={{ width: 'auto', padding: '10px 24px' }}
-        >
-          <i className="fa-solid fa-print"></i>
-          <span>Imprimir Guia</span>
-        </button>
-        <button
-          type="button"
-          className="btn-consultar"
-          onClick={baixarPdf}
-          disabled={gerandoPdf}
-          style={{ width: 'auto', padding: '10px 24px' }}
-        >
-          <i
-            className={`fa-solid ${gerandoPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`}
-          ></i>
-          <span>{gerandoPdf ? 'Gerando PDF...' : 'Baixar PDF'}</span>
-        </button>
+          {/* Impressão e download ficam junto da miniatura da guia */}
+          <div className="form-botoes" style={{ flexDirection: 'column', gap: 10, width: '100%' }}>
+            <button
+              type="button"
+              className="btn-consultar"
+              onClick={imprimir}
+              style={{ width: '100%', padding: '10px 24px' }}
+            >
+              <i className="fa-solid fa-print"></i>
+              <span>Imprimir Guia</span>
+            </button>
+            <button
+              type="button"
+              className="btn-consultar"
+              onClick={baixarPdf}
+              disabled={gerandoPdf}
+              style={{ width: '100%', padding: '10px 24px' }}
+            >
+              <i
+                className={`fa-solid ${gerandoPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`}
+              ></i>
+              <span>{gerandoPdf ? 'Gerando PDF...' : 'Baixar PDF'}</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   )

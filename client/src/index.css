@@ -1753,6 +1753,8 @@ footer {
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
+  /* altura uniforme para botões com texto e só-ícone */
+  min-height: 29px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--gov-blue-dark);
@@ -1992,7 +1994,7 @@ footer {
 
 .guia-resumo-valor.destaque {
   font-weight: 800;
-  color: var(--gov-red, #dc2626);
+  /* cor definida inline conforme a escala de risco (azul → vermelho) */
 }
 
 /* Linha clicável da tabela: destaca o registro sob o cursor */

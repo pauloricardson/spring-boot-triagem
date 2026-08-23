@@ -59,12 +59,25 @@ public class Encaminhamento extends BaseEntity {
   @Column(name = "municipio_nascimento", nullable = false)
   private String municipioNascimento;
 
+  /** Cópia do endereço e da agente de saúde (ACS) no momento da emissão. */
+  @Column(name = "endereco_paciente", columnDefinition = "TEXT")
+  @Convert(converter = CampoCriptografadoConverter.class)
+  private String enderecoPaciente;
+
+  @Column(name = "agente_saude", columnDefinition = "TEXT")
+  @Convert(converter = CampoCriptografadoConverter.class)
+  private String agenteSaude;
+
   // Dados do encaminhamento
   @Column(name = "especialidade_id", nullable = false)
   private String especialidadeId;
 
   @Column(name = "especialidade_nome")
   private String especialidadeNome;
+
+  /** Descrição da especialidade no momento da emissão (exibida na guia). */
+  @Column(name = "especialidade_descricao", columnDefinition = "TEXT")
+  private String especialidadeDescricao;
 
   @Column(nullable = false, columnDefinition = "TEXT")
   private String motivo;
@@ -92,9 +105,30 @@ public class Encaminhamento extends BaseEntity {
   @Column(name = "dentista_id")
   private String dentistaId;
 
+  /** Cópia dos dados do profissional no momento da emissão (documento emitido). */
+  @Column(name = "cpf_dentista", columnDefinition = "TEXT")
+  @Convert(converter = CampoCriptografadoConverter.class)
+  private String cpfDentista;
+
+  @Column(name = "cro_dentista")
+  private String croDentista;
+
+  @Column(name = "funcao_dentista")
+  private String funcaoDentista;
+
   /** Unidade de saúde do profissional no momento da emissão da guia. */
   @Column(name = "unidade_saude")
   private String unidadeSaude;
+
+  /** Nome, CNES e endereço da unidade no momento da emissão da guia. */
+  @Column(name = "unidade_nome")
+  private String unidadeNome;
+
+  @Column(name = "unidade_cnes")
+  private String unidadeCnes;
+
+  @Column(name = "unidade_endereco", columnDefinition = "TEXT")
+  private String unidadeEndereco;
 
   /** Chave pública impressa na guia para validação do documento (XXXX-XXXX-XXXX-XXXX). */
   @Column(name = "codigo_verificador", length = 19)
@@ -124,10 +158,16 @@ public class Encaminhamento extends BaseEntity {
   public void setNomeMae(String nomeMae) { this.nomeMae = nomeMae; }
   public String getMunicipioNascimento() { return municipioNascimento; }
   public void setMunicipioNascimento(String municipioNascimento) { this.municipioNascimento = municipioNascimento; }
+  public String getEnderecoPaciente() { return enderecoPaciente; }
+  public void setEnderecoPaciente(String enderecoPaciente) { this.enderecoPaciente = enderecoPaciente; }
+  public String getAgenteSaude() { return agenteSaude; }
+  public void setAgenteSaude(String agenteSaude) { this.agenteSaude = agenteSaude; }
   public String getEspecialidadeId() { return especialidadeId; }
   public void setEspecialidadeId(String especialidadeId) { this.especialidadeId = especialidadeId; }
   public String getEspecialidadeNome() { return especialidadeNome; }
   public void setEspecialidadeNome(String especialidadeNome) { this.especialidadeNome = especialidadeNome; }
+  public String getEspecialidadeDescricao() { return especialidadeDescricao; }
+  public void setEspecialidadeDescricao(String especialidadeDescricao) { this.especialidadeDescricao = especialidadeDescricao; }
   public String getMotivo() { return motivo; }
   public void setMotivo(String motivo) { this.motivo = motivo; }
   public String getHipoteseDiagnostico() { return hipoteseDiagnostico; }
@@ -144,6 +184,18 @@ public class Encaminhamento extends BaseEntity {
   public void setUnidadeSaude(String unidadeSaude) { this.unidadeSaude = unidadeSaude; }
   public String getDentistaId() { return dentistaId; }
   public void setDentistaId(String dentistaId) { this.dentistaId = dentistaId; }
+  public String getCpfDentista() { return cpfDentista; }
+  public void setCpfDentista(String cpfDentista) { this.cpfDentista = cpfDentista; }
+  public String getCroDentista() { return croDentista; }
+  public void setCroDentista(String croDentista) { this.croDentista = croDentista; }
+  public String getFuncaoDentista() { return funcaoDentista; }
+  public void setFuncaoDentista(String funcaoDentista) { this.funcaoDentista = funcaoDentista; }
+  public String getUnidadeNome() { return unidadeNome; }
+  public void setUnidadeNome(String unidadeNome) { this.unidadeNome = unidadeNome; }
+  public String getUnidadeCnes() { return unidadeCnes; }
+  public void setUnidadeCnes(String unidadeCnes) { this.unidadeCnes = unidadeCnes; }
+  public String getUnidadeEndereco() { return unidadeEndereco; }
+  public void setUnidadeEndereco(String unidadeEndereco) { this.unidadeEndereco = unidadeEndereco; }
   public String getCodigoVerificador() { return codigoVerificador; }
   public void setCodigoVerificador(String codigoVerificador) { this.codigoVerificador = codigoVerificador; }
   public String getStatus() { return status; }

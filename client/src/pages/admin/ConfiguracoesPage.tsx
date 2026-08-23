@@ -47,9 +47,13 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
   const [municipio, setMunicipio] = useState('')
   const [uf, setUf] = useState('')
   const [tituloAba, setTituloAba] = useState('')
+  const [cabecalhoDoc, setCabecalhoDoc] = useState('')
   const [logoAtual, setLogoAtual] = useState<string | null>(null)
   const [salvandoLogo, setSalvandoLogo] = useState(false)
   const [msgLogo, setMsgLogo] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null)
+  const [timbreAtual, setTimbreAtual] = useState<string | null>(null)
+  const [salvandoTimbre, setSalvandoTimbre] = useState(false)
+  const [msgTimbre, setMsgTimbre] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null)
   const [faviconAtual, setFaviconAtual] = useState<string | null>(null)
   const [salvandoFavicon, setSalvandoFavicon] = useState(false)
   const [msgFavicon, setMsgFavicon] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null)
@@ -66,10 +70,12 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
         setTemaOriginal(completo)
         aplicarTema(completo)
         setLogoAtual(tema.logoUrl || null)
+        setTimbreAtual(tema.timbreUrl || null)
         setFaviconAtual(tema.faviconUrl || null)
         setMunicipio(tema.municipio || '')
         setUf(tema.uf || '')
         setTituloAba(tema.tituloNavegador || '')
+        setCabecalhoDoc(tema.cabecalhoDocumento || '')
       })
       .catch(() => setMensagem({ tipo: 'erro', texto: 'Não foi possível carregar as configurações.' }))
       .finally(() => setCarregando(false))
@@ -95,12 +101,13 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
       setSalvando(true)
       await api('/configuracoes/tema', {
         method: 'PUT',
-        body: {
-          ...cores,
-          municipio: municipio.trim() || null,
-          uf: uf.trim().toUpperCase() || null,
-          tituloNavegador: tituloAba.trim() || null,
-        },
+          body: {
+            ...cores,
+            municipio: municipio.trim() || null,
+            uf: uf.trim().toUpperCase() || null,
+            tituloNavegador: tituloAba.trim() || null,
+            cabecalhoDocumento: cabecalhoDoc.trim() || null,
+          },
       })
       recarregar()
       setTemaOriginal({ ...cores })
@@ -141,6 +148,38 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
       setMsgLogo({ tipo: 'erro', texto: err instanceof Error ? err.message : 'Falha ao remover a logo.' })
     } finally {
       setSalvandoLogo(false)
+    }
+  }
+
+  async function enviarTimbre(arquivo: File) {
+    setMsgTimbre(null)
+    try {
+      setSalvandoTimbre(true)
+      const dados = new FormData()
+      dados.append('timbre', arquivo)
+      const atualizado = await api<Tema>('/configuracoes/timbre', { method: 'POST', body: dados })
+      setTimbreAtual(atualizado.timbreUrl || null)
+      recarregar()
+      setMsgTimbre({ tipo: 'sucesso', texto: 'Timbre atualizado. Ele já aparece nos documentos impressos (guias e relatórios).' })
+    } catch (err) {
+      setMsgTimbre({ tipo: 'erro', texto: err instanceof Error ? err.message : 'Falha ao enviar o timbre.' })
+    } finally {
+      setSalvandoTimbre(false)
+    }
+  }
+
+  async function removerTimbre() {
+    setMsgTimbre(null)
+    try {
+      setSalvandoTimbre(true)
+      await api('/configuracoes/timbre', { method: 'DELETE' })
+      setTimbreAtual(null)
+      recarregar()
+      setMsgTimbre({ tipo: 'sucesso', texto: 'Timbre removido. Os documentos impressos voltam ao cabeçalho padrão.' })
+    } catch (err) {
+      setMsgTimbre({ tipo: 'erro', texto: err instanceof Error ? err.message : 'Falha ao remover o timbre.' })
+    } finally {
+      setSalvandoTimbre(false)
     }
   }
 
@@ -357,6 +396,24 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
           />
         </div>
 
+        <div className="form-group">
+          <label htmlFor="cabecalho-doc">Cabeçalho dos documentos impressos</label>
+          <div style={{ fontSize: 12, color: 'var(--gov-gray-50)', marginBottom: 6 }}>
+            Linhas exibidas no canto direito do cabeçalho de guias e relatórios.
+            Cada quebra de linha (Enter) vira uma linha no documento. Se deixar
+            em branco, o bloco fica vazio no documento impresso.
+          </div>
+          <textarea
+            id="cabecalho-doc"
+            value={cabecalhoDoc}
+            onChange={(e) => setCabecalhoDoc(e.target.value)}
+            rows={4}
+            maxLength={300}
+            placeholder={'MINISTÉRIO DA SAÚDE\nESTADO DO CEARÁ\nMUNICÍPIO DE IGUATU'}
+            style={{ maxWidth: 420, fontFamily: 'inherit', resize: 'vertical' }}
+          />
+        </div>
+
         <button type="button" className="btn-primary" onClick={salvar} disabled={salvando}>
           <i className="fa-solid fa-floppy-disk"></i>
           <span>{salvando ? 'Salvando...' : 'Salvar identificação'}</span>
@@ -433,6 +490,80 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
           </div>
         </div>
 
+      </div>
+
+      <div className="card" style={{ marginTop: 24 }}>
+        <div className="cabecalho-lista">
+          <div>
+            <h3>
+              <i className="fa-solid fa-building-columns"></i> Timbre da organização/instituição
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--gov-gray-50)' }}>
+              Timbre (mastro institucional) impresso no cabeçalho dos documentos
+              emitidos pelo sistema — guias de encaminhamento e relatórios.
+              Use uma imagem larga com brasão/nome da instituição (ideal:
+              420×100 px). PNG com fundo transparente fica melhor. Sem timbre,
+              os documentos usam o cabeçalho de texto padrão.
+            </p>
+          </div>
+        </div>
+
+        {msgTimbre && (
+          <div className={msgTimbre.tipo === 'sucesso' ? 'msg-sucesso' : 'msg-erro'} style={{ marginBottom: 16 }}>
+            <i className={`fa-solid ${msgTimbre.tipo === 'sucesso' ? 'fa-circle-check' : 'fa-circle-exclamation'}`}></i>
+            <span>{msgTimbre.texto}</span>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              width: 200,
+              height: 96,
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--gov-gray-10)',
+              border: '1px dashed var(--gov-gray-20)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            {timbreAtual ? (
+              <img src={timbreAtual} alt="Timbre atual" style={{ maxWidth: 184, maxHeight: 84, objectFit: 'contain' }} />
+            ) : (
+              <span style={{ fontSize: 12, color: 'var(--gov-gray-50)', textAlign: 'center', padding: 8 }}>
+                Sem timbre — documentos usam o cabeçalho padrão
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label className="btn-primary" style={{ cursor: 'pointer', width: 'fit-content' }}>
+              <i className="fa-solid fa-upload"></i>
+              <span>{salvandoTimbre ? 'Enviando...' : 'Enviar novo timbre'}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                style={{ display: 'none' }}
+                disabled={salvandoTimbre}
+                onChange={(e) => {
+                  const arquivo = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!arquivo) return
+                  enviarTimbre(arquivo)
+                }}
+              />
+            </label>
+            {timbreAtual && (
+              <button type="button" className="btn-secondary" onClick={removerTimbre} disabled={salvandoTimbre}>
+                <i className="fa-solid fa-trash"></i>
+                <span>Remover timbre</span>
+              </button>
+            )}
+            <span style={{ fontSize: 12, color: 'var(--gov-gray-50)' }}>JPG, PNG, WEBP ou GIF — até 5 MB</span>
+          </div>
+        </div>
       </div>
 
       <div className="card" style={{ marginTop: 24 }}>

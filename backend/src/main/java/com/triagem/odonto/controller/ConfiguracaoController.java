@@ -53,6 +53,19 @@ public class ConfiguracaoController {
     return ResponseEntity.ok(configuracaoService.removerLogo(admin));
   }
 
+  /** Envio do timbre da organização/instituição (imagem até 5 MB: JPG, PNG, WEBP ou GIF). */
+  @org.springframework.web.bind.annotation.PostMapping("/timbre")
+  public ResponseEntity<ConfiguracaoSistema> salvarTimbre(
+      @RequestPart("timbre") MultipartFile arquivo, @AuthenticationPrincipal Usuario admin) {
+    return ResponseEntity.ok(configuracaoService.salvarTimbre(arquivo, admin));
+  }
+
+  /** Remove o timbre; documentos impressos voltam ao cabeçalho padrão. */
+  @DeleteMapping("/timbre")
+  public ResponseEntity<ConfiguracaoSistema> removerTimbre(@AuthenticationPrincipal Usuario admin) {
+    return ResponseEntity.ok(configuracaoService.removerTimbre(admin));
+  }
+
   /** Envio do favicon (ICO ou PNG até 1 MB). */
   @org.springframework.web.bind.annotation.PostMapping("/favicon")
   public ResponseEntity<ConfiguracaoSistema> salvarFavicon(
