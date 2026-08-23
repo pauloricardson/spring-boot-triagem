@@ -11,7 +11,9 @@ public record PacienteRequest(
     String telefone,
     String nomeMae,
     String municipioNascimento,
-    String endereco) {
+    String endereco,
+    String email,
+    String agenteSaude) {
 
   public boolean campoFaltando() {
     return vazio(nome) || vazio(cpf) || vazio(sexo) || dataNascimento == null

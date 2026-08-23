@@ -5,6 +5,46 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Triagem Odontológica | Secretaria Municipal de Saúde de Iguatu</title>
+    <script>
+      // Aplica o tema em cache antes de qualquer renderização, evitando o
+      // "flash" das cores padrão quando outro tema está configurado.
+      ;(function () {
+        try {
+          var tema = JSON.parse(localStorage.getItem('tema') || 'null')
+          if (!tema) return
+          var padrao = {
+            corPrimariaEscura: '#002244',
+            corPrimariaMedia: '#0a3161',
+            corPrimariaViva: '#1351b4',
+            corPrimariaClara: '#eef4fc',
+            corDestaque: '#f8c100',
+          }
+          var mapa = [
+            ['corPrimariaEscura', '--gov-blue-dark'],
+            ['corPrimariaMedia', '--gov-blue-primary'],
+            ['corPrimariaViva', '--gov-blue-vivid'],
+            ['corPrimariaClara', '--gov-blue-light'],
+            ['corDestaque', '--gov-accent-yellow'],
+          ]
+          for (var i = 0; i < mapa.length; i++) {
+            var valor = tema[mapa[i][0]] || padrao[mapa[i][0]]
+            document.documentElement.style.setProperty(mapa[i][1], valor)
+          }
+          if (tema.faviconUrl) {
+            var link = document.querySelector('link[rel="icon"]')
+            if (link) {
+              link.href = tema.faviconUrl
+              link.type = tema.faviconUrl.endsWith('.ico')
+                ? 'image/x-icon'
+                : 'image/png'
+            }
+          }
+          if (tema.tituloNavegador) document.title = tema.tituloNavegador
+        } catch (e) {
+          /* sem tema em cache: usa a paleta padrão */
+        }
+      })()
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

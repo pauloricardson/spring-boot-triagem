@@ -3,7 +3,7 @@ import { Painel } from '../../components/Layout'
 import GuiaEncaminhamento from '../../components/GuiaEncaminhamento'
 import { useAuth } from '../../context/AuthContext'
 import { api } from '../../services/api'
-import { isValidCPF, onlyDigits, cpfFormatado } from '../../utils/cpf'
+import { maskCPF, isValidCPF, onlyDigits, cpfFormatado } from '../../utils/cpf'
 
 const rotulosStatus = {
   pendente: 'Pendente',
@@ -18,20 +18,25 @@ function formatarData(valor) {
   return new Date(`${String(valor).slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR')
 }
 
-// Somente dados de contato/localização são editáveis; identificação
-// (nome, CPF, sexo, nascimento) fica fixa para preservar o cadastro
+// Todos os campos do cadastro são editáveis, exceto o CPF (fixo)
 const formVazio = {
+  nome: '',
+  sexo: 'masculino',
+  dataNascimento: '',
   telefone: '',
   nomeMae: '',
   municipioNascimento: '',
   endereco: '',
+  email: '',
+  agenteSaude: '',
 }
 
 export default function ConsultaPacientePage() {
   const { user } = useAuth()
 
   // Busca
-  const [termo, setTermo] = useState('')
+  const [buscaCpf, setBuscaCpf] = useState('')
+  const [buscaNome, setBuscaNome] = useState('')
   const [resultados, setResultados] = useState(null)
   const [buscando, setBuscando] = useState(false)
   const [erro, setErro] = useState('')
@@ -63,16 +68,20 @@ export default function ConsultaPacientePage() {
     e.preventDefault()
     setErro('')
     setSucessoExclusao('')
-    const consulta = termo.trim()
-    if (!consulta) {
-      setErro('Informe o CPF ou o nome do paciente.')
+    const cpf = onlyDigits(buscaCpf)
+    const nome = buscaNome.trim()
+    if (!cpf && !nome) {
+      setErro('Informe o CPF ou o nome do cidadão.')
       return
     }
-    const digitos = onlyDigits(consulta)
-    if (digitos.length === 11 && !isValidCPF(digitos)) {
-      setErro('CPF inválido. Verifique os dígitos digitados.')
-      return
+    // CPF informado tem prioridade; exige o número completo e válido
+    if (cpf) {
+      if (cpf.length !== 11 || !isValidCPF(cpf)) {
+        setErro('CPF inválido. Digite os 11 números.')
+        return
+      }
     }
+    const consulta = cpf || nome
     try {
       setBuscando(true)
       const lista = await api(`/pacientes/busca?q=${encodeURIComponent(consulta)}`)
@@ -109,10 +118,17 @@ export default function ConsultaPacientePage() {
 
   function iniciarEdicao() {
     setForm({
+      nome: paciente.nome || '',
+      sexo: paciente.sexo || 'masculino',
+      dataNascimento: paciente.dataNascimento
+        ? String(paciente.dataNascimento).slice(0, 10)
+        : '',
       telefone: paciente.telefone || '',
       nomeMae: paciente.nomeMae || '',
       municipioNascimento: paciente.municipioNascimento || '',
       endereco: paciente.endereco || '',
+      email: paciente.email || '',
+      agenteSaude: paciente.agenteSaude || '',
     })
     setEditando(true)
     setMsgEdicao(null)
@@ -121,24 +137,29 @@ export default function ConsultaPacientePage() {
   async function salvarEdicao(e) {
     e.preventDefault()
     setMsgEdicao(null)
+    if (!form.nome.trim()) {
+      setMsgEdicao({ tipo: 'erro', texto: 'Informe o nome do cidadão.' })
+      return
+    }
     if (!form.telefone.trim()) {
       setMsgEdicao({ tipo: 'erro', texto: 'Informe o telefone/WhatsApp.' })
       return
     }
+    if (!form.nomeMae.trim() || !form.municipioNascimento.trim()) {
+      setMsgEdicao({
+        tipo: 'erro',
+        texto: 'Informe o nome da mãe e o município/UF de nascimento.',
+      })
+      return
+    }
     try {
       setSalvando(true)
-      // Dados de identificação são reenviados como estão (não editáveis)
+      // O CPF é o único campo fixo: é reenviado como está
       const atualizado = await api(`/pacientes/${paciente._id}`, {
         method: 'PUT',
-        body: {
-          nome: paciente.nome,
+          body: {
+          ...form,
           cpf: paciente.cpf,
-          sexo: paciente.sexo,
-          dataNascimento: String(paciente.dataNascimento).slice(0, 10),
-          telefone: form.telefone,
-          nomeMae: form.nomeMae,
-          municipioNascimento: form.municipioNascimento,
-          endereco: form.endereco,
         },
       })
       setPaciente(atualizado)
@@ -228,58 +249,153 @@ export default function ConsultaPacientePage() {
           {editando ? (
             <form onSubmit={salvarEdicao}>
               <p className="card-sub">
-                Somente os dados de contato e endereço podem ser alterados. Para
-                corrigir nome, CPF, sexo ou data de nascimento, procure a
-                administração.
+                Todos os campos podem ser alterados, exceto o CPF.
               </p>
               <div className="form-grid">
                 <div className="form-group">
+                  <label htmlFor="ed-nome">Nome completo *</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-user input-icon"></i>
+                    <input
+                      id="ed-nome"
+                      type="text"
+                      value={form.nome}
+                      onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="ed-cpf">CPF (não editável)</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-id-card input-icon"></i>
+                    <input
+                      id="ed-cpf"
+                      type="text"
+                      value={cpfFormatado(paciente.cpf)}
+                      disabled
+                      title="O CPF não pode ser alterado"
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="ed-sexo">Sexo *</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-venus-mars input-icon"></i>
+                    <select
+                      id="ed-sexo"
+                      value={form.sexo}
+                      onChange={(e) => setForm({ ...form, sexo: e.target.value })}
+                    >
+                      <option value="masculino">Masculino</option>
+                      <option value="feminino">Feminino</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="ed-nasc">Data de nascimento *</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-calendar input-icon"></i>
+                    <input
+                      id="ed-nasc"
+                      type="date"
+                      value={form.dataNascimento}
+                      onChange={(e) =>
+                        setForm({ ...form, dataNascimento: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
                   <label htmlFor="ed-tel">Telefone/WhatsApp *</label>
-                  <input
-                    id="ed-tel"
-                    type="text"
-                    value={form.telefone}
-                    onChange={(e) =>
-                      setForm({ ...form, telefone: e.target.value })
-                    }
-                    required
-                  />
+                  <div className="input-box">
+                    <i className="fa-solid fa-phone input-icon"></i>
+                    <input
+                      id="ed-tel"
+                      type="text"
+                      placeholder="(88) 90000-0000"
+                      value={form.telefone}
+                      onChange={(e) =>
+                        setForm({ ...form, telefone: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
                 </div>
                 <div className="form-group">
                   <label htmlFor="ed-mae">Nome da mãe *</label>
-                  <input
-                    id="ed-mae"
-                    type="text"
-                    value={form.nomeMae}
-                    onChange={(e) =>
-                      setForm({ ...form, nomeMae: e.target.value })
-                    }
-                    required
-                  />
+                  <div className="input-box">
+                    <i className="fa-solid fa-user-tag input-icon"></i>
+                    <input
+                      id="ed-mae"
+                      type="text"
+                      value={form.nomeMae}
+                      onChange={(e) =>
+                        setForm({ ...form, nomeMae: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
                 </div>
                 <div className="form-group">
-                  <label htmlFor="ed-municipio">Município de nascimento *</label>
-                  <input
-                    id="ed-municipio"
-                    type="text"
-                    value={form.municipioNascimento}
-                    onChange={(e) =>
-                      setForm({ ...form, municipioNascimento: e.target.value })
-                    }
-                    required
-                  />
+                  <label htmlFor="ed-municipio">Município/UF de Nascimento *</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-city input-icon"></i>
+                    <input
+                      id="ed-municipio"
+                      type="text"
+                      placeholder="Ex.: Iguatu / CE"
+                      value={form.municipioNascimento}
+                      onChange={(e) =>
+                        setForm({ ...form, municipioNascimento: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
                 </div>
-                <div className="form-group full">
+                <div className="form-group">
                   <label htmlFor="ed-endereco">Endereço</label>
-                  <input
-                    id="ed-endereco"
-                    type="text"
-                    placeholder="Rua, número, bairro, cidade"
-                    value={form.endereco}
-                    onChange={(e) =>
-                      setForm({ ...form, endereco: e.target.value })
-                    }
-                  />
+                  <div className="input-box">
+                    <i className="fa-solid fa-location-dot input-icon"></i>
+                    <input
+                      id="ed-endereco"
+                      type="text"
+                      placeholder="Rua, número, bairro, cidade"
+                      value={form.endereco}
+                      onChange={(e) =>
+                        setForm({ ...form, endereco: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="ed-email">E-mail</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-envelope input-icon"></i>
+                    <input
+                      id="ed-email"
+                      type="email"
+                      placeholder="exemplo@email.com (opcional)"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="ed-acs">Agente de Saúde (ACS)</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-user-nurse input-icon"></i>
+                    <input
+                      id="ed-acs"
+                      type="text"
+                      placeholder="Nome da ACS responsável"
+                      value={form.agenteSaude}
+                      onChange={(e) =>
+                        setForm({ ...form, agenteSaude: e.target.value })
+                      }
+                    />
+                  </div>
                 </div>
               </div>
               <div className="form-botoes">
@@ -343,6 +459,18 @@ export default function ConsultaPacientePage() {
                 <span className="guia-resumo-rotulo">Endereço</span>
                 <span className="guia-resumo-valor">
                   {paciente.endereco || '—'}
+                </span>
+              </div>
+              <div className="guia-resumo-item">
+                <span className="guia-resumo-rotulo">E-mail</span>
+                <span className="guia-resumo-valor">
+                  {paciente.email || '—'}
+                </span>
+              </div>
+              <div className="guia-resumo-item">
+                <span className="guia-resumo-rotulo">Agente de Saúde (ACS)</span>
+                <span className="guia-resumo-valor">
+                  {paciente.agenteSaude || '—'}
                 </span>
               </div>
             </div>
@@ -420,7 +548,8 @@ export default function ConsultaPacientePage() {
           <i className="fa-solid fa-magnifying-glass"></i> Buscar Cidadão
         </h3>
         <p className="card-sub">
-          Busque pelo CPF completo ou por parte do nome do paciente.
+          Busque pelo CPF completo ou por parte do nome. Se os dois forem
+          preenchidos, o CPF tem prioridade.
         </p>
 
         {erro && (
@@ -437,16 +566,30 @@ export default function ConsultaPacientePage() {
         )}
 
         <form onSubmit={buscar} className="form-grid">
-          <div className="form-group full">
-            <label htmlFor="busca-cidadão">CPF ou nome</label>
+          <div className="form-group">
+            <label htmlFor="busca-cpf">CPF</label>
             <div className="input-box">
               <i className="fa-solid fa-id-card input-icon"></i>
               <input
-                id="busca-cidadão"
+                id="busca-cpf"
                 type="text"
-                placeholder="000.000.000-00 ou nome do cidadão"
-                value={termo}
-                onChange={(e) => setTermo(e.target.value)}
+                placeholder="000.000.000-00"
+                maxLength={14}
+                value={buscaCpf}
+                onChange={(e) => setBuscaCpf(maskCPF(e.target.value))}
+              />
+            </div>
+          </div>
+          <div className="form-group">
+            <label htmlFor="busca-nome">Nome</label>
+            <div className="input-box">
+              <i className="fa-solid fa-user input-icon"></i>
+              <input
+                id="busca-nome"
+                type="text"
+                placeholder="Nome do cidadão"
+                value={buscaNome}
+                onChange={(e) => setBuscaNome(e.target.value)}
               />
             </div>
           </div>

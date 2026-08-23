@@ -59,6 +59,13 @@ export function aplicarTema(tema: Tema | null | undefined) {
   }
   aplicarFavicon(tema?.faviconUrl)
   document.title = tema?.tituloNavegador || TITULO_ABA_PADRAO
+  // Guarda o tema aplicado para o script inline do index.html pintar as
+  // cores antes do React montar, evitando o "flash" da paleta padrão
+  try {
+    localStorage.setItem('tema', JSON.stringify(tema || {}))
+  } catch {
+    // localStorage indisponível (modo privado etc.): apenas ignora
+  }
 }
 
 /** Troca o favicon da aba; sem favicon configurado, volta ao padrão do sistema. */

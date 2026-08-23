@@ -42,6 +42,15 @@ public class Paciente extends BaseEntity {
   @Convert(converter = CampoCriptografadoConverter.class)
   private String endereco;
 
+  @Column(columnDefinition = "TEXT")
+  @Convert(converter = CampoCriptografadoConverter.class)
+  private String email;
+
+  /** Nome da Agente de Saúde (ACS) responsável pelo cidadão. */
+  @Column(name = "agente_saude", columnDefinition = "TEXT")
+  @Convert(converter = CampoCriptografadoConverter.class)
+  private String agenteSaude;
+
   public String getNome() { return nome; }
   public void setNome(String nome) { this.nome = nome; }
   public String getCpf() { return cpf; }
@@ -60,4 +69,8 @@ public class Paciente extends BaseEntity {
   public void setMunicipioNascimento(String municipioNascimento) { this.municipioNascimento = municipioNascimento; }
   public String getEndereco() { return endereco; }
   public void setEndereco(String endereco) { this.endereco = endereco; }
+  public String getEmail() { return email; }
+  public void setEmail(String email) { this.email = email; }
+  public String getAgenteSaude() { return agenteSaude; }
+  public void setAgenteSaude(String agenteSaude) { this.agenteSaude = agenteSaude; }
 }

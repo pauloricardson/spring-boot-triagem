@@ -94,6 +94,9 @@ public class PacienteService {
     paciente.setNomeMae(dados.nomeMae().trim());
     paciente.setMunicipioNascimento(dados.municipioNascimento().trim());
     paciente.setEndereco(dados.endereco() == null ? null : dados.endereco().trim());
+    paciente.setEmail(dados.email() == null || dados.email().isBlank()
+        ? null : dados.email().trim().toLowerCase());
+    paciente.setAgenteSaude(dados.agenteSaude() == null ? null : dados.agenteSaude().trim());
     return paciente;
   }
 

@@ -1395,6 +1395,10 @@ footer {
 
 .form-grid .form-group.full { grid-column: 1 / -1; }
 
+/* Três campos lado a lado (ex.: telefone, endereço e e-mail na edição):
+   telefone mais curto, endereço e e-mail ganham mais espaço */
+.form-grid-3 { grid-template-columns: 0.85fr 1.25fr 1.15fr; }
+
 /* Ordenação exibida acima das tabelas de listagem */
 .ordenacao-linha {
   display: flex;
@@ -2187,6 +2191,7 @@ footer {
   .slide-content h3 { font-size: 16px; }
   .footer-content { flex-direction: column; align-items: flex-start; }
   .form-grid,
+  .form-grid-3,
   .dados-readonly { grid-template-columns: 1fr; }
 
   /* Stats: 2 por linha em telas estreitas */

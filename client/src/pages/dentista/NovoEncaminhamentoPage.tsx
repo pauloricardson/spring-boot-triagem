@@ -15,6 +15,9 @@ const formVazio = {
   telefone: '',
   nomeMae: '',
   municipioNascimento: '',
+  endereco: '',
+  email: '',
+  agenteSaude: '',
 }
 
 // Estados da identificação: 'aguardando' (CPF incompleto), 'buscando',
@@ -101,6 +104,9 @@ export default function NovoEncaminhamentoPage() {
           telefone: maskTelefone(p.telefone),
           nomeMae: p.nomeMae,
           municipioNascimento: p.municipioNascimento,
+          endereco: p.endereco || '',
+          email: p.email || '',
+          agenteSaude: p.agenteSaude || '',
         })
         setPacienteId(p._id)
         setEditando(false)
@@ -146,6 +152,9 @@ export default function NovoEncaminhamentoPage() {
       telefone: form.telefone,
       nomeMae: form.nomeMae,
       municipioNascimento: form.municipioNascimento,
+      endereco: form.endereco,
+      email: form.email,
+      agenteSaude: form.agenteSaude,
     }
 
     try {
@@ -498,9 +507,9 @@ export default function NovoEncaminhamentoPage() {
                   </div>
                 </div>
 
-                <div className="form-group full">
+                <div className="form-group">
                   <label htmlFor="municipioNascimento">
-                    Município de Nascimento *
+                    Município/UF de Nascimento *
                   </label>
                   <div className="input-box">
                     <i className="fa-solid fa-city input-icon"></i>
@@ -512,6 +521,51 @@ export default function NovoEncaminhamentoPage() {
                       onChange={(e) =>
                         atualizarCampo('municipioNascimento', e.target.value)
                       }
+                      disabled={camposBloqueados}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group full">
+                  <label htmlFor="endereco">Endereço</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-location-dot input-icon"></i>
+                    <input
+                      type="text"
+                      id="endereco"
+                      placeholder="Rua, número, bairro, cidade"
+                      value={form.endereco}
+                      onChange={(e) => atualizarCampo('endereco', e.target.value)}
+                      disabled={camposBloqueados}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="email">E-mail (opcional)</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-envelope input-icon"></i>
+                    <input
+                      type="email"
+                      id="email"
+                      placeholder="exemplo@email.com"
+                      value={form.email}
+                      onChange={(e) => atualizarCampo('email', e.target.value)}
+                      disabled={camposBloqueados}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="agenteSaude">Agente de Saúde (ACS)</label>
+                  <div className="input-box">
+                    <i className="fa-solid fa-user-nurse input-icon"></i>
+                    <input
+                      type="text"
+                      id="agenteSaude"
+                      placeholder="Nome da ACS responsável"
+                      value={form.agenteSaude}
+                      onChange={(e) => atualizarCampo('agenteSaude', e.target.value)}
                       disabled={camposBloqueados}
                     />
                   </div>
