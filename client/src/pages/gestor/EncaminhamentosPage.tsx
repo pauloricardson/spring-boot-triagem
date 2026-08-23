@@ -42,21 +42,27 @@ const abas = {
     titulo: 'Encaminhados',
     subtitulo: 'Encaminhamentos enviados pelos dentistas',
     filtro: (e) => e.status === 'encaminhado' || e.status === 'pendente',
+    // Campo usado no filtro por período: data de emissão da guia
+    campoPeriodo: 'createdAt',
   },
   '/gestor/encaminhamentos/agendados': {
     titulo: 'Agendados',
     subtitulo: 'Encaminhamentos com consulta agendada',
     filtro: (e) => e.status === 'agendado',
+    // Aqui o período filtra pela data da consulta agendada
+    campoPeriodo: 'dataAgendamento',
   },
   '/gestor/encaminhamentos/concluidos': {
     titulo: 'Concluídos',
     subtitulo: 'Encaminhamentos concluídos',
     filtro: (e) => e.status === 'concluido',
+    campoPeriodo: 'dataAgendamento',
   },
   '/gestor/encaminhamentos/cancelados': {
     titulo: 'Cancelados',
     subtitulo: 'Encaminhamentos cancelados',
     filtro: (e) => e.status === 'cancelado',
+    campoPeriodo: 'createdAt',
   },
 }
 
@@ -149,7 +155,12 @@ export default function EncaminhamentosPage() {
       if (risco.nivel !== filtros.risco) return false
     }
     if (filtros.inicio || filtros.fim) {
-      const data = new Date(e.createdAt)
+      // O período filtra pela data relevante da aba: emissão da guia ou
+      // data da consulta agendada
+      const referencia = aba.campoPeriodo === 'dataAgendamento'
+        ? e.dataAgendamento || e.createdAt
+        : e.createdAt
+      const data = new Date(referencia)
       if (filtros.inicio && data < new Date(`${filtros.inicio}T00:00:00`)) {
         return false
       }
@@ -370,7 +381,11 @@ export default function EncaminhamentosPage() {
             </div>
 
             <div className="filtro-campo">
-              <label htmlFor="filtro-inicio">Período — de</label>
+              <label htmlFor="filtro-inicio">
+                {aba.campoPeriodo === 'dataAgendamento'
+                  ? 'Data da consulta — de'
+                  : 'Período — de'}
+              </label>
               <input
                 id="filtro-inicio"
                 type="date"

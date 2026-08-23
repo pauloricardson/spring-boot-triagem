@@ -2254,3 +2254,76 @@ footer {
   .tabela { font-size: 11.5px; }
   .tabela th, .tabela td { padding: 8px 6px; }
 }
+
+/* ===== Animações discretas (apenas transform/opacity, leves) ===== */
+
+/* Cards entram com um leve deslize para cima */
+.card {
+  animation: cardEntrada 0.3s ease-out both;
+}
+
+@keyframes cardEntrada {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Indicadores do painel reagem ao passar o mouse */
+.stat-card {
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.14);
+}
+
+/* Linhas da tabela: transição suave no realce */
+.tabela tbody tr td {
+  transition: background-color 0.12s ease-out;
+}
+
+/* Mensagens de erro/sucesso entram deslizando */
+.msg-erro,
+.msg-sucesso {
+  animation: mensagemEntrada 0.25s ease-out both;
+}
+
+@keyframes mensagemEntrada {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Feedback de clique nos botões principais */
+.btn-consultar:active:not(:disabled),
+.btn-secundario:active:not(:disabled),
+.btn-mini:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-consultar,
+.btn-secundario,
+.btn-mini {
+  transition: all 0.15s;
+}
+
+/* Abas do cabeçalho: leve subida ao passar o mouse */
+.header-tabs a {
+  transition: all 0.15s;
+}
+
+.header-tabs a:not(.active):hover {
+  transform: translateY(-2px);
+}
+
+/* Usuários que preferem menos movimento: desliga tudo */
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .msg-erro,
+  .msg-sucesso {
+    animation: none;
+  }
+  .stat-card:hover,
+  .header-tabs a:not(.active):hover {
+    transform: none;
+  }
+}
