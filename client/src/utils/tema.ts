@@ -25,8 +25,6 @@ export interface Tema {
   tituloNavegador?: string | null
   /** Linhas do canto direito do cabeçalho dos documentos impressos; null = padrão (MS/Estado/Município) */
   cabecalhoDocumento?: string | null
-  /** URL principal do portal, sem a última barra (ex.: https://triagem-odonto.sytes.net); null = origem atual */
-  urlPrincipal?: string | null
 }
 
 export type ChaveCor =

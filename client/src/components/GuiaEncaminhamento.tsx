@@ -188,12 +188,10 @@ export default function GuiaEncaminhamento({
   const enderecoUnidade = enc.unidadeEndereco || unidade?.endereco || ''
   const cnes = enc.unidadeCnes || unidade?.cnes || ''
   const dataCriacao = formatarData(enc.createdAt)
-  // Chave de validação da guia e URL pública do sistema de conferência.
-  // A URL principal vem das Configurações Gerais (admin): o sistema pode ser
-  // implantado em outros domínios. Sem valor configurado, usa a origem atual.
+  // Chave de validação da guia e URL do sistema de conferência: derivada do
+  // endereço atual do navegador, funciona para qualquer implantação/domínio
   const codigoVerificador = enc.codigoVerificador || ''
-  const origemPublica = (temaGuia?.urlPrincipal || window.location.origin).replace(/\/+$/, '')
-  const urlValidacao = `${origemPublica}/validar-documento`
+  const urlValidacao = `${window.location.origin}/validar-documento`
   const urlQr = `${urlValidacao}?codigo=${codigoVerificador}`
 
   // Agendamento registrado pela regulação: exibido no fim da faixa lateral

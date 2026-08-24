@@ -48,7 +48,6 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
   const [uf, setUf] = useState('')
   const [tituloAba, setTituloAba] = useState('')
   const [cabecalhoDoc, setCabecalhoDoc] = useState('')
-  const [urlPrincipal, setUrlPrincipal] = useState('')
   const [logoAtual, setLogoAtual] = useState<string | null>(null)
   const [salvandoLogo, setSalvandoLogo] = useState(false)
   const [msgLogo, setMsgLogo] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null)
@@ -77,7 +76,6 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
         setUf(tema.uf || '')
         setTituloAba(tema.tituloNavegador || '')
         setCabecalhoDoc(tema.cabecalhoDocumento || '')
-        setUrlPrincipal(tema.urlPrincipal || '')
       })
       .catch(() => setMensagem({ tipo: 'erro', texto: 'Não foi possível carregar as configurações.' }))
       .finally(() => setCarregando(false))
@@ -109,7 +107,6 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
             uf: uf.trim().toUpperCase() || null,
             tituloNavegador: tituloAba.trim() || null,
             cabecalhoDocumento: cabecalhoDoc.trim() || null,
-            urlPrincipal: urlPrincipal.trim().replace(/\/+$/, '') || null,
           },
       })
       recarregar()
@@ -395,24 +392,6 @@ export default function ConfiguracoesPage({ nav = [] }: Props) {
             onChange={(e) => setTituloAba(e.target.value)}
             maxLength={160}
             placeholder="Ex.: Regulação Odontológica de Iguatu"
-            style={{ maxWidth: 420 }}
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="url-principal">URL principal do portal</label>
-          <div style={{ fontSize: 12, color: 'var(--gov-gray-50)', marginBottom: 6 }}>
-            Endereço público de acesso ao sistema, sem a última barra. Usado na
-            validação de documentos (QR e link impresso nas guias) e em outras
-            referências de URL nos documentos. Vazio usa o endereço atual.
-          </div>
-          <input
-            type="text"
-            id="url-principal"
-            value={urlPrincipal}
-            onChange={(e) => setUrlPrincipal(e.target.value)}
-            maxLength={255}
-            placeholder="Ex.: https://triagem-odonto.sytes.net"
             style={{ maxWidth: 420 }}
           />
         </div>

@@ -160,7 +160,11 @@ export default function ValidarDocumentoPage() {
                       ? 'Concluído'
                       : guia.status === 'encaminhado'
                         ? 'Encaminhado'
-                        : 'Pendente'}
+                        : guia.status === 'agendado'
+                          ? 'Agendado'
+                          : guia.status === 'cancelado'
+                            ? 'Cancelado'
+                            : guia.status}
                   </div>
                 </div>
               </div>
