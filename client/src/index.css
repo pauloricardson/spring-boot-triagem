@@ -2477,14 +2477,7 @@ footer {
   transition: all 0.15s;
 }
 
-/* Abas do cabeçalho: leve subida ao passar o mouse */
-.header-tabs a {
-  transition: all 0.15s;
-}
-
-.header-tabs a:not(.active):hover {
-  transform: translateY(-2px);
-}
+/* Abas do cabeçalho: realce apenas de cor, sem mover (ficam coladas na base) */
 
 /* Usuários que preferem menos movimento: desliga tudo */
 @media (prefers-reduced-motion: reduce) {
@@ -2493,8 +2486,7 @@ footer {
   .msg-sucesso {
     animation: none;
   }
-  .stat-card:hover,
-  .header-tabs a:not(.active):hover {
+  .stat-card:hover {
     transform: none;
   }
 }
