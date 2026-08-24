@@ -206,8 +206,7 @@ export default function Layout({ children }) {
       <footer>
         <div className="container footer-content">
           <p>
-            &copy; 2026 Regulação Odontológica - Secretaria Municipal de Saúde
-            de Iguatu / CE.
+            &copy; 2026 Regulação Odontológica.
             <br />
             Desenvolvido por Paulo R. S. Costa &amp; Domingos S. Cavalcante
           </p>
@@ -239,8 +238,7 @@ export function PublicLayout({ children }) {
       <footer>
         <div className="container footer-content">
           <p>
-            &copy; 2026 Regulação Odontológica - Secretaria Municipal de Saúde
-            de Iguatu / CE.
+            &copy; 2026 Regulação Odontológica.
             <br />
             Desenvolvido por Paulo R. S. Costa &amp; Domingos S. Cavalcante
           </p>
