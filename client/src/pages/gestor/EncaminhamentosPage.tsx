@@ -164,7 +164,7 @@ export default function EncaminhamentosPage() {
 
   function passarFiltros(e) {
     if (filtros.especialidade) {
-      const espId = String(e.especialidade?._id || e.especialidade || '')
+      const espId = String(e.especialidadeId || '')
       if (espId !== filtros.especialidade) return false
     }
     if (filtros.unidade && e.unidadeSaude !== filtros.unidade) {
