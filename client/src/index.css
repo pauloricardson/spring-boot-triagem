@@ -256,7 +256,7 @@ header.compacto .header-tabs-area {
   white-space: nowrap;
 }
 
-.btn-restricted i { color: #b91c1c; }
+.btn-restricted i { color: var(--gov-accent-yellow); }
 
 .btn-perfil {
   background: rgba(255, 255, 255, 0.12);
@@ -614,6 +614,12 @@ textarea.form-control:focus {
   background-color: var(--gov-blue-vivid);
   border-color: var(--gov-blue-vivid);
   color: #ffffff;
+}
+
+@media (max-width: 600px) {
+  .btn-primary {
+    width: 100%;
+  }
 }
 
 .btn-primary:hover {
@@ -1134,16 +1140,11 @@ footer {
 }
 
 .login-lock-icon {
-  width: 48px;
-  height: 48px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 50%;
+  padding: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
   margin-bottom: 12px;
-  color: #ffffff;
 }
 
 .login-card-header h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
@@ -1360,6 +1361,20 @@ footer {
   margin-bottom: 24px;
 }
 
+@media (max-width: 900px) {
+  .card {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 480px) {
+  .card {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
 /* Card de atenção: configuração sensível que exige cuidado ao alterar */
 .card-atencao {
   background: #fffaf0;
@@ -1555,7 +1570,24 @@ footer {
   margin: 0 0 14px;
 }
 
-.listagem-ferramentas .ordenacao-linha { margin: 0; }
+.listagem-ferramentas .ordenacao-linha {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .listagem-ferframentas .ordenacao-linha {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .listagem-ferramentas .ordenacao-linha select {
+    max-width: 100%;
+    width: 100%;
+  }
+}
 
 .btn-filtros {
   display: inline-flex;
@@ -2147,7 +2179,7 @@ footer {
 
 @media (max-width: 900px) {
   .guia-conclusao { flex-direction: column; }
-  .guia-miniatura { width: 100%; align-items: flex-start; }
+  .guia-miniatura { width: 100%; align-items: center; }
 }
 
 /* Upload de imagem */
@@ -2310,7 +2342,7 @@ footer {
   main { padding: 20px 0 32px 0; }
 
   .slide-content h3 { font-size: 16px; }
-  .footer-content { flex-direction: column; align-items: flex-start; }
+  .footer-content { flex-direction: column; align-items: center; }
   .form-grid,
   .form-grid-3,
   .dados-readonly { grid-template-columns: 1fr; }

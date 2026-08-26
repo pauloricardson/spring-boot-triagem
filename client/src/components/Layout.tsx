@@ -208,7 +208,7 @@ export default function Layout({ children }) {
           <p>
             &copy; 2026 Regulação Odontológica.
             <br />
-            Desenvolvido por Paulo R. S. Costa &amp; Domingos S. Cavalcante
+            Desenvolvido por Paulo R. S. Costa &amp; Domingos S. Cavalcante <br /> <strong>(Futuramente, nome e informações da Instituição)</strong>
           </p>
         </div>
       </footer>
@@ -240,7 +240,7 @@ export function PublicLayout({ children }) {
           <p>
             &copy; 2026 Regulação Odontológica.
             <br />
-            Desenvolvido por Paulo R. S. Costa &amp; Domingos S. Cavalcante
+            Desenvolvido por Paulo Ricardson S. Costa &amp; Domingos Cavalcante da Silva
           </p>
         </div>
       </footer>
