@@ -1578,8 +1578,9 @@ footer {
 }
 
 @media (max-width: 600px) {
-  .listagem-ferframentas .ordenacao-linha {
+  .listagem-ferramentas .ordenacao-linha {
     width: 100%;
+    display: flex;
     flex-wrap: wrap;
   }
 
