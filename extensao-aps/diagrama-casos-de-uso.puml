@@ -1,0 +1,81 @@
+@startuml
+' Ajuste de proporção para folha A4 Retrato
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam dpi 300
+
+' Estilização profissional dos Casos de Uso
+skinparam usecase {
+    BackgroundColor #EBF8FF
+    BorderColor #3182CE
+    FontColor #1A365D
+    FontSize 11
+}
+
+' Estilização dos Atores
+skinparam actor {
+    BackgroundColor #EDF2F7
+    BorderColor #2D3748
+    FontColor #1A202C
+    FontSize 11
+}
+
+' Atores da Ponta Assistencial (Esquerda)
+actor "Cirurgião-Dentista\n(Solicitante UBS)" as Dentista
+actor "Cidadão / Paciente\n(Consulta Pública)" as Cidadao
+
+rectangle "Sistema de Triagem e Encaminhamento Odontológico" {
+
+    ' Coluna 1: Fluxo Assistencial e Triagem
+    package "Atenção Primária & Triagem" {
+        usecase "UC01: Autenticar no Sistema\n(JWT / RBAC)" as UC01
+        usecase "UC02: Cadastrar / Buscar Paciente\n(Blindagem LGPD)" as UC02
+        usecase "UC03: Abrir Encaminhamento\nOdontológico" as UC03
+        usecase "UC03.1: Preencher Protocolo\nde Triagem Clínica" as UC03_1 #E6FFFA
+        usecase "UC04: Calcular Escore e\nClassificar Risco (Auto)" as UC04 #FEFCBF
+        usecase "UC06: Acompanhar Guias\ne Devolutivas" as UC06
+        usecase "UC07: Validar Autenticidade\nda Guia (Público)" as UC07
+    }
+
+    ' Coluna 2: Fluxo Regulatório e Governança
+    package "Regulação, Gestão & Auditoria" {
+        usecase "UC05: Regular Fila e\nEmitir Parecer Técnico" as UC05
+        usecase "UC05.1: Devolver Guia\ncom Pendência" as UC05_1 #FFF5F5
+        usecase "UC10: Parametrizar Perguntas\ne Pesos da Triagem" as UC10
+        usecase "UC09: Gerenciar Unidades\ne Especialidades" as UC09
+        usecase "UC08: Registrar e Consultar\nTrilha de Auditoria" as UC08
+    }
+
+    ' Relacionamentos «include» e «extend»
+    UC03 .> UC03_1 : <<include>>
+    UC03 .> UC04 : <<include>>
+    UC05_1 .> UC05 : <<extend>>
+    UC05 .> UC08 : <<include>>
+}
+
+' Atores da Gestão e Regulação (Direita)
+actor "Gestor / Regulador\n(Coordenação CEO)" as Gestor
+actor "Administrador\n(Governança / TI)" as Admin
+
+' Ligações do Dentista
+Dentista -- UC01
+Dentista -- UC02
+Dentista -- UC03
+Dentista -- UC06
+
+' Ligação do Cidadão
+Cidadao -- UC07
+
+' Ligações do Gestor
+Gestor -- UC01
+Gestor -- UC05
+Gestor -- UC09
+Gestor -- UC10
+
+' Ligações do Administrador
+Admin -- UC01
+Admin -- UC08
+Admin -- UC09
+@enduml
